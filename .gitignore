@@ -1,0 +1,13 @@
+build/
+app/build/
+.gradle/
+.kotlin/
+local.properties
+.idea/
+*.iml
+
+# Never commit signing material or built APKs (releases carry the APK instead)
+*.jks
+*.keystore
+keystore.properties
+*.apk
