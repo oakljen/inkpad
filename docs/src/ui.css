@@ -1,0 +1,78 @@
+/* Faithful recreation of Inkpad's UI at 1250 x 2000 (the tablet's 1600 x 2560 scaled by 0.78). */
+.screen { width: 1250px; height: 2000px; position: relative; overflow: hidden; background: #d9d7d1;
+  font-family: 'Segoe UI', Roboto, system-ui, sans-serif; color: #1f1f23; -webkit-font-smoothing: antialiased; margin: 0 0 40px; }
+.screen.lib { background: #f1efea; }
+.abs { position: absolute; }
+
+/* paper sheet */
+.sheet { position: absolute; left: 33px; top: 195px; width: 1184px; height: 1674px; box-shadow: 0 6px 14px rgba(0,0,0,.18), 0 0 0 3px rgba(0,0,0,.04); }
+.sheet img { width: 100%; height: 100%; display: block; }
+.sheet .typed { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+
+/* floating top bar */
+.topbar { position: absolute; left: 16px; top: 66px; width: 1217px; height: 91px; border-radius: 30px; background: #faf9f6;
+  box-shadow: 0 10px 22px rgba(0,0,0,.2), 0 2px 6px rgba(0,0,0,.12); }
+.topbar .ib { position: absolute; top: 46px; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 20px; display: grid; place-items: center; }
+.topbar .ib.on { background: #3f51b5; }
+.topbar .ib.dis { opacity: .35; }
+.topbar .sep { position: absolute; top: 33px; width: 2px; height: 26px; background: rgba(0,0,0,.12); }
+.topbar .count { position: absolute; top: 46px; transform: translate(-50%, -50%); font-size: 25px; font-weight: 600; }
+.topbar .title { position: absolute; top: 46px; transform: translateY(-50%); font-size: 22px; color: #62626b; white-space: nowrap; }
+
+/* tool dock */
+.dock { position: absolute; top: 1842px; height: 103px; border-radius: 52px; background: #faf9f6; box-shadow: 0 14px 30px rgba(0,0,0,.24), 0 2px 8px rgba(0,0,0,.12); }
+.dock .tb { position: absolute; top: 51px; width: 80px; height: 80px; margin: -40px 0 0 -40px; border-radius: 22px; display: grid; place-items: center; }
+.dock .tb.on { background: #3f51b5; }
+.dock .tb.red { background: #e53935; }
+.dock .sep { position: absolute; top: 39px; width: 2px; height: 26px; background: rgba(0,0,0,.12); }
+.dock .dot { position: absolute; top: 51px; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); }
+.dock .dot.open { border: 5px solid #3f51b5; }
+
+.chip { position: absolute; left: 20px; top: 1880px; height: 65px; padding: 0 22px; border-radius: 20px; background: #faf9f6; display: flex; align-items: center;
+  font-size: 21px; font-weight: 600; box-shadow: 0 6px 14px rgba(0,0,0,.18); }
+
+/* selection */
+.selbox { position: absolute; border: 3px dashed #3f51b5; }
+.selbox .h { position: absolute; right: -19px; bottom: -19px; width: 38px; height: 38px; border-radius: 50%; background: #3f51b5; }
+.selbox .h::after { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: #fff; }
+.selbar { position: absolute; left: 302px; top: 1727px; width: 646px; height: 94px; border-radius: 34px; background: #faf9f6; box-shadow: 0 12px 26px rgba(0,0,0,.22); }
+.selbar .t { position: absolute; left: 28px; top: 47px; transform: translateY(-50%); font-size: 22px; }
+.selbar .ib { position: absolute; top: 47px; width: 70px; height: 70px; margin: -35px 0 0 -35px; border-radius: 18px; display: grid; place-items: center; }
+.selbar .ib.hl { background: rgba(63,81,181,.14); box-shadow: 0 0 0 4px rgba(63,81,181,.35); }
+
+/* tool popover */
+.popover { position: absolute; left: 344px; top: 1528px; width: 562px; height: 303px; border-radius: 34px; background: #faf9f6;
+  box-shadow: 0 18px 40px rgba(0,0,0,.28), 0 2px 8px rgba(0,0,0,.12); padding: 25px; }
+.popover .row { display: flex; justify-content: space-between; margin-bottom: 19px; }
+.popover .c { width: 66px; height: 66px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); }
+.popover .c.sel { border: 5px solid #3f51b5; }
+.popover .size { display: flex; align-items: center; height: 81px; }
+.popover .size .lbl { width: 122px; color: #62626b; font-size: 20px; }
+.popover .size .track { flex: 1; height: 6px; border-radius: 3px; background: #dcdcea; position: relative; }
+.popover .size .track i { position: absolute; left: 0; top: 0; height: 6px; border-radius: 3px; background: #3f51b5; }
+.popover .size .track b { position: absolute; top: -11px; width: 28px; height: 28px; border-radius: 50%; background: #3f51b5; margin-left: -14px; }
+.popover .size .prev { width: 81px; display: grid; place-items: center; }
+
+/* dialogs */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.34); }
+.dlg { box-sizing: border-box; position: absolute; background: #faf9f6; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.dlg h2 { margin: 0; font-size: 33px; font-weight: 600; }
+.dlg .lab { color: #62626b; font-size: 20px; font-weight: 500; }
+.dlg .body { font-size: 22px; line-height: 1.5; }
+.dlg .muted { color: #62626b; }
+.dlg .btns { display: flex; justify-content: flex-end; gap: 14px; }
+.dlg .btn { color: #3f51b5; font-size: 24px; font-weight: 600; padding: 14px 18px; }
+.field { border: 2px solid #79747e; border-radius: 10px; padding: 18px 22px; font-size: 30px; line-height: 1.35; color: #1f1f23; }
+
+/* library */
+.lib h1 { position: absolute; left: 47px; top: 66px; margin: 0; font-size: 56px; font-weight: 700; letter-spacing: -1px; }
+.lib .count { position: absolute; left: 47px; top: 152px; font-size: 23px; color: #62626b; }
+.syncchip { position: absolute; right: 47px; top: 84px; height: 72px; padding: 0 26px; border-radius: 22px; background: #ecEae4; display: flex; align-items: center; gap: 14px; font-size: 22px; font-weight: 600; }
+.newtile { position: absolute; width: 365px; height: 487px; border-radius: 26px; border: 3px solid rgba(0,0,0,.2); display: grid; place-items: center; text-align: center; color: #62626b; font-size: 25px; font-weight: 600; }
+.cover { position: absolute; width: 365px; height: 487px; border-radius: 10px 26px 26px 10px; color: #fff; overflow: hidden;
+  box-shadow: 0 14px 28px rgba(0,0,0,.26), 0 3px 8px rgba(0,0,0,.14); }
+.cover .spine { position: absolute; left: 0; top: 0; bottom: 0; width: 26px; background: rgba(0,0,0,.18); }
+.cover .name { position: absolute; left: 50px; top: 30px; right: 70px; font-size: 34px; font-weight: 700; line-height: 1.15; }
+.cover .meta { position: absolute; left: 50px; bottom: 56px; font-size: 22px; color: rgba(255,255,255,.88); }
+.cover .meta2 { position: absolute; left: 50px; bottom: 26px; font-size: 20px; color: rgba(255,255,255,.66); }
+.cover .more { position: absolute; right: 18px; top: 18px; }

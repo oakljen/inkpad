@@ -1,8 +1,6 @@
+<p align="center"><img src="docs/hero.png" alt="Inkpad: notebooks for your S Pen" width="100%"></p>
+
 <div align="center">
-
-<img src="docs/icon.png" width="112" alt="Inkpad icon">
-
-# Inkpad
 
 **A notebook and drawing app for Android tablets, built around the S Pen.**<br>
 Real A4 pages or an infinite canvas, shape snapping, handwriting to text, and backup that survives anything.
@@ -14,6 +12,13 @@ Real A4 pages or an infinite canvas, shape snapping, handwriting to text, and ba
 </div>
 
 <p align="center"><img src="docs/features.png" alt="Inkpad features" width="100%"></p>
+
+## Take a look
+
+<p align="center"><img src="docs/gallery.png" alt="Inkpad screens: library, paper styles, tools, dark paper" width="100%"></p>
+
+<sub>The screens in this README are generated recreations of the app's interface with demo notes, not device captures.
+See <a href="#how-the-art-is-made">How the art is made</a>.</sub>
 
 ## Get it
 
@@ -53,6 +58,8 @@ shows its size. Press the button partway through a stroke and it switches to era
 **Whole stroke** and **Partial**, and to change its size.
 
 ### Handwriting to text
+
+<p align="center"><img src="docs/tutorial-text.png" alt="Lasso, tap T, check the text, replace it" width="100%"></p>
 
 Lasso your writing with **Select** (or use **More → Select all**), then tap the **T** button in the bar that appears.
 Inkpad reads your handwriting line by line and shows what it found:
@@ -139,5 +146,12 @@ Kotlin with Jetpack Compose, one module, no database.
 | `Export.kt`, `Draw.kt` | PNG/PDF export and paper rendering, shared with the on-screen canvas. |
 | `MainActivity.kt`, `LibraryUi.kt`, `SyncUi.kt` | Screens and dialogs. |
 
-The art in `docs/` is generated: HTML in `docs/src/` rendered to PNG, and the demo notebooks in `tools/demo/`
-(`python tools/demo/make_demo.py out`) write real `.inkpad` files from single-stroke handwriting fonts.
+## How the art is made
+
+Everything in `docs/` is generated, and the sources are in the repo:
+
+- `docs/src/*.html` are rendered to PNG with a headless browser. The tutorial strips are illustrations.
+- `docs/src/screens.html` recreates the app's screens at the tablet's proportions, using the real layout, colours and icons.
+  Those recreations are what the gallery, hero and handwriting tutorial use. They are **not** screenshots from a device.
+- The demo notes come from `tools/demo/make_demo.py`, which writes real `.inkpad` notebooks and matching SVG pages from
+  single-stroke handwriting fonts (`pip install Hershey-Fonts`, then `python tools/demo/make_demo.py out`).

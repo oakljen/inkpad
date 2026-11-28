@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<style>
+  .g { width: 1600px; padding: 64px 64px 70px; background: linear-gradient(180deg, #fbfaf7, #ebe8e0); }
+  .g h1 { margin: 0; font-size: 46px; letter-spacing: -.5px; }
+  .g .sub { margin: 8px 0 44px; font-size: 22px; color: var(--muted); }
+  .row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px; align-items: start; }
+  .cell .device { padding: 14px; border-radius: 34px; box-shadow: 0 30px 50px rgba(30,30,70,.28), 0 6px 14px rgba(30,30,70,.2), inset 0 0 0 2px #2b2d38; }
+  .cell .device img { border-radius: 20px; }
+  .cell .device::after { top: 5px; width: 6px; height: 6px; margin-left: -3px; }
+  .cap { margin-top: 22px; text-align: center; }
+  .cap b { display: block; font-size: 22px; }
+  .cap span { color: var(--muted); font-size: 17px; }
+</style></head>
+<body>
+<div class="g" id="art">
+  <h1>Take a look</h1>
+  <div class="sub">A4 pages that look and feel like paper, with the tools tucked out of the way.</div>
+  <div class="row">
+    <div class="cell"><div class="device"><img src="../screenshots/library.png"></div><div class="cap"><b>Your notebooks</b><span>Covers, page counts, sync status</span></div></div>
+    <div class="cell"><div class="device"><img src="../screenshots/weekly.png"></div><div class="cap"><b>Paper that fits the job</b><span>To-do, Cornell, grid, dots, music&hellip;</span></div></div>
+    <div class="cell"><div class="device"><img src="../screenshots/tools.png"></div><div class="cap"><b>Tools on demand</b><span>Tap a tool again for colour and size</span></div></div>
+    <div class="cell"><div class="device"><img src="../screenshots/dark.png"></div><div class="cap"><b>Dark paper</b><span>Easy on the eyes at night</span></div></div>
+  </div>
+</div>
+</body></html>

@@ -251,9 +251,12 @@ def biology_page1():
 def biology_page2():
     st = []
     st += txt("Remember", 64, 160, 50, BLUE, font="scripts", width=3.2)
+    n_title = len(st)
     st += txt("Mitochondria are the", 64, 320, 40, BLACK)
     st += txt("powerhouse of the cell.", 64, 384, 40, BLACK)
-    return Page(PAT_LINED, PAPER_WHITE, st)
+    pg = Page(PAT_LINED, PAPER_WHITE, st)
+    pg.n_title = n_title
+    return pg
 
 
 def weekly_page():
@@ -323,6 +326,53 @@ def meeting_page():
         hl += hh
     return Page(PAT_CORNELL, PAPER_WHITE, hl + st)
 
+def svg_page(path, pg, size=A4P):
+    """Vector render of a demo page (paper, ruling and ink) for docs art."""
+    w, h = size
+    paper = {PAPER_WHITE: "#ffffff", PAPER_CREAM: "#fbf6e9", PAPER_DARK: "#1f2124"}[pg.paper]
+    dark = pg.paper == PAPER_DARK
+    lc = "rgba(255,255,255,0.20)" if dark else "rgba(80,112,160,0.30)"
+    strong = "rgba(229,115,115,0.60)" if dark else "rgba(217,83,79,0.60)"
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">',
+         f'<rect width="{w}" height="{h}" fill="{paper}"/>']
+    if pg.pattern in (PAT_LINED, PAT_GRID, PAT_CORNELL, PAT_TODO):
+        y = GRID
+        while y < h:
+            o.append(f'<line x1="0" y1="{y:.0f}" x2="{w}" y2="{y:.0f}" stroke="{lc}" stroke-width="1"/>')
+            y += GRID
+    if pg.pattern == PAT_GRID:
+        x = GRID
+        while x < w:
+            o.append(f'<line x1="{x:.0f}" y1="0" x2="{x:.0f}" y2="{h}" stroke="{lc}" stroke-width="1"/>')
+            x += GRID
+    if pg.pattern == PAT_DOTS:
+        dc = "rgba(255,255,255,0.45)" if dark else "rgba(80,96,128,0.5)"
+        y = GRID
+        while y < h:
+            x = GRID
+            while x < w:
+                o.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="1.3" fill="{dc}"/>')
+                x += GRID
+            y += GRID
+    if pg.pattern == PAT_CORNELL:
+        o.append(f'<line x1="{GRID*7:.0f}" y1="0" x2="{GRID*7:.0f}" y2="{h}" stroke="{strong}" stroke-width="2"/>')
+        o.append(f'<line x1="0" y1="{GRID*3:.0f}" x2="{w}" y2="{GRID*3:.0f}" stroke="{strong}" stroke-width="2"/>')
+    if pg.pattern == PAT_TODO:
+        y = GRID
+        while y < h + GRID:
+            o.append(f'<rect x="{GRID:.0f}" y="{y-GRID+8:.0f}" width="16" height="16" fill="none" stroke="{strong}" stroke-width="1.6"/>')
+            y += GRID
+    for s in pg.strokes:
+        col = s.color & 0xFFFFFF
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y, _ in s.pts)
+        if s.hl:
+            o.append(f'<polyline points="{pts}" fill="none" stroke="#{col:06x}" stroke-opacity="0.38" stroke-width="{s.width:.1f}" stroke-linecap="square" stroke-linejoin="round"/>')
+        else:
+            o.append(f'<polyline points="{pts}" fill="none" stroke="#{col:06x}" stroke-width="{s.width*0.82:.2f}" stroke-linecap="round" stroke-linejoin="round"/>')
+    o.append("</svg>")
+    Path(path).write_text("\n".join(o), encoding="utf-8")
+
+
 def main(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -336,6 +386,9 @@ def main(out):
         write_notebook(out / f"{key}.inkpad", title, color, fmt, pages, age=i * 60000)
         for i, pg in enumerate(pages, 1):
             preview(out / f"{key}-p{i}.png", pg)
+            svg_page(out / f"{key}-p{i}.svg", pg)
+            if hasattr(pg, "n_title"):  # same page with the handwriting removed (for the "converted to text" step)
+                svg_page(out / f"{key}-p{i}-title.svg", Page(pg.pattern, pg.paper, pg.strokes[:pg.n_title]))
         print("wrote", key, sum(len(p.strokes) for p in pages), "strokes")
 
 

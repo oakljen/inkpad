@@ -1,0 +1,190 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css"></head>
+<body style="margin:0;background:#888">
+<div id="s-library" class="screen lib"></div>
+<div id="s-notebook" class="screen"></div>
+<div id="s-styles" class="screen"></div>
+<div id="s-tools" class="screen"></div>
+<div id="s-lasso" class="screen"></div>
+<div id="s-select" class="screen"></div>
+<div id="s-textdialog" class="screen"></div>
+<div id="s-textresult" class="screen"></div>
+<div id="s-backup" class="screen lib"></div>
+<div id="s-dark" class="screen"></div>
+<div id="s-weekly" class="screen"></div>
+<script>
+const IC = {
+  pen: 'M15 5l4 4L8 20l-4.5 1L4 16.5z M13 7l4 4', marker: 'M9 14l6-6 5 5-6 6z M9 14l-4 5 2 2h5 M4 22h16',
+  eraser: 'M4 15L14 5l6 6-9 9H7z M9 10l6 6 M11 20h10', lasso: 'M12 4C7 4 3 7 3 10s4 5 9 5 9-2 9-5-4-6-9-6z M9 15c0 3-1 4-2 5',
+  undo: 'M9 5L4 10l5 5 M4 10h10a5 5 0 0 1 0 10h-4', redo: 'M15 5l5 5-5 5 M20 10H10a5 5 0 0 0 0 10h4',
+  pages: 'M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M9 9h6 M9 13h6',
+  books: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z M9 4v16 M12 8h4', export: 'M12 15V4 M8 8l4-4 4 4 M5 13v6h14v-6',
+  style: 'M4 4h16v16H4z M4 10h16 M4 16h16 M10 4v16 M16 4v16', focus: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
+  left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', copy: 'M9 9h10v11H9z M5 15V4h10', trash: 'M5 7h14 M9 7V4h6v3 M7 7l1 13h8l1-13',
+  close: 'M6 6l12 12 M18 6L6 18', cloud: 'M7 18a4 4 0 0 1-.6-7.95A6 6 0 0 1 18 9.6 4.2 4.2 0 0 1 17.5 18z',
+  shapes: 'M4 20L10 7l6 13z M15 4h5v5h-5z', text: 'M5 7V5h14v2 M12 5v14 M9 19h6', edit: 'M4 20h4L19 9l-4-4L4 16z M13 7l4 4'
+};
+function ic(n, o = {}) {
+  const size = o.size || 34, color = o.color || '#1f1f23';
+  if (n === 'more') return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${color}"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>`;
+  return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"${n === 'lasso' ? ' stroke-dasharray="3 2.4"' : ''}><path d="${IC[n]}"/></svg>`;
+}
+const S = 1.491, wx = x => 33 + x * S, wy = y => 195 + y * S;
+
+function topbar(o = {}) {
+  const dis = (c) => c ? ' dis' : '';
+  return `<div class="topbar">
+    <div class="ib" style="left:47px">${ic('books')}</div>
+    <div class="ib${o.pagesOn ? ' on' : ''}" style="left:121px">${ic('pages', { color: o.pagesOn ? '#fff' : undefined })}</div>
+    <div class="sep" style="left:164px"></div>
+    <div class="ib${dis(false)}" style="left:204px">${ic('left', { size: 32 })}</div>
+    <div class="count" style="left:269px">${o.count || '1 / 1'}</div>
+    <div class="ib" style="left:337px">${ic('right', { size: 32 })}</div>
+    <div class="title" style="left:389px">${o.title || ''}</div>
+    <div class="ib" style="left:773px">${ic('style')}</div>
+    <div class="sep" style="left:816px"></div>
+    <div class="ib${dis(!o.undo)}" style="left:860px">${ic('undo')}</div>
+    <div class="ib${dis(!o.redo)}" style="left:935px">${ic('redo')}</div>
+    <div class="sep" style="left:979px"></div>
+    <div class="ib" style="left:1024px">${ic('export')}</div>
+    <div class="ib" style="left:1097px">${ic('more')}</div>
+    <div class="ib" style="left:1171px">${ic('focus')}</div>
+  </div>`;
+}
+function dock(o = {}) {
+  const a = o.active || 'pen', lasso = a === 'lasso';
+  const left = lasso ? 442 : 396, width = lasso ? 366 : 459;
+  const tools = [['pen', 52], ['marker', 140], ['eraser', 227], ['lasso', 312]];
+  const btn = ([n, x]) => {
+    const on = a === n, red = o.erase && n === 'eraser';
+    return `<div class="tb${red ? ' red' : on && !o.erase ? ' on' : ''}" style="left:${x}px">${ic(n, { size: 38, color: red || (on && !o.erase) ? '#fff' : undefined })}</div>`;
+  };
+  return `<div class="dock" style="left:${left}px;width:${width}px">${tools.map(btn).join('')}
+    ${lasso ? '' : `<div class="sep" style="left:366px"></div><div class="dot${o.dotOpen ? ' open' : ''}" style="left:414px;background:${o.color || '#1a1a1a'}"></div>`}</div>`;
+}
+const sheet = (src, extra = '') => `<div class="sheet"><img src="pages/${src}">${extra}</div>`;
+const chip = t => `<div class="chip">${t}</div>`;
+const selbar = (n, hlIdx = -1) => {
+  const xs = [198, 278, 358, 439, 519, 599], names = ['shapes', 'text', 'copy', 'trash', 'export', 'close'];
+  return `<div class="selbar"><div class="t">${n} selected</div>${names.map((nm, i) =>
+    `<div class="ib${i === hlIdx ? ' hl' : ''}" style="left:${xs[i]}px">${ic(nm, { size: 36 })}</div>`).join('')}</div>`;
+};
+function toggle(on) {
+  return `<span style="display:inline-block;width:84px;height:50px;border-radius:25px;background:${on ? '#3f51b5' : '#79747e'};position:relative"><i style="position:absolute;top:${on ? 7 : 11}px;left:${on ? 41 : 11}px;width:${on ? 36 : 28}px;height:${on ? 36 : 28}px;border-radius:50%;background:#fff"></i></span>`;
+}
+
+/* ---------- page-style thumbnails (same maths as the app's drawPaper) ---------- */
+function thumb(kind, paper = '#fff', dark = false) {
+  const W = 206, H = 158, s = W / 480, g = 32 * s;
+  const lc = dark ? 'rgba(255,255,255,.2)' : 'rgba(80,112,160,.32)', strong = 'rgba(217,83,79,.65)';
+  let o = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="${paper}"/>`;
+  const hl = () => { for (let y = g; y < H; y += g) o += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${lc}"/>`; };
+  const vl = () => { for (let x = g; x < W; x += g) o += `<line y1="0" y2="${H}" x1="${x}" x2="${x}" stroke="${lc}"/>`; };
+  if (kind === 'lined') hl();
+  if (kind === 'grid') { hl(); vl(); }
+  if (kind === 'dots') for (let y = g; y < H; y += g) for (let x = g; x < W; x += g) o += `<circle cx="${x}" cy="${y}" r="1.4" fill="rgba(80,96,128,.55)"/>`;
+  if (kind === 'cornell') { hl(); o += `<line y1="0" y2="${H}" x1="${224 * s}" x2="${224 * s}" stroke="${strong}" stroke-width="1.6"/><line x1="0" x2="${W}" y1="${96 * s}" y2="${96 * s}" stroke="${strong}" stroke-width="1.6"/>`; }
+  if (kind === 'todo') { hl(); for (let y = g; y < H + g; y += g) o += `<rect x="${g}" y="${y - g + 8 * s}" width="${16 * s}" height="${16 * s}" fill="none" stroke="${strong}"/>`; }
+  if (kind === 'music') { const per = 112 * s, sp = 32 / 3 * s; for (let b = -per; b < H; b += per) for (let k = 0; k < 5; k++) { const y = b + 40 * s + k * sp; o += `<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="${lc}" stroke-width="1.2"/>`; } }
+  if (kind === 'iso') { const t = .57735, l = 2 * g * t; for (let x = g; x < W; x += g) o += `<line y1="0" y2="${H}" x1="${x}" x2="${x}" stroke="${lc}"/>`;
+    for (let k = -30; k < 30; k++) { o += `<line x1="0" y1="${k * l}" x2="${W}" y2="${t * W + k * l}" stroke="${lc}"/><line x1="0" y1="${k * l}" x2="${W}" y2="${-t * W + k * l}" stroke="${lc}"/>`; } }
+  return o + '</svg>';
+}
+
+/* ---------- screens ---------- */
+const cover = (x, y, color, name, pages, fmt) => `<div class="cover" style="left:${x}px;top:${y}px;background:${color}"><div class="spine"></div>
+  <div class="name">${name}</div><div class="more">${ic('more', { color: '#fff', size: 36 })}</div>
+  <div class="meta">${pages}</div><div class="meta2">${fmt}</div></div>`;
+
+document.getElementById('s-library').innerHTML = `
+  <h1>Notebooks</h1><div class="count">4 notebooks</div>
+  <div class="syncchip">${ic('cloud', { size: 30 })}<span>Backed up · cloud synced</span></div>
+  <div class="newtile" style="left:47px;top:220px"><div><div style="margin-bottom:8px">${ic('left', { size: 1 })}</div>
+    <svg width="58" height="58" viewBox="0 0 24 24" fill="none" stroke="#62626b" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><div style="margin-top:10px">New notebook</div></div></div>
+  ${cover(442, 220, '#00796B', 'Biology 101', '2 pages', 'A4 portrait')}
+  ${cover(837, 220, '#EF6C00', 'Weekly Plan', '1 page', 'A4 portrait')}
+  ${cover(47, 744, '#37474F', 'Sketchbook', '1 page', 'A4 portrait')}
+  ${cover(442, 744, '#6A1B9A', 'Meeting Notes', '1 page', 'A4 portrait')}`;
+
+document.getElementById('s-notebook').innerHTML =
+  sheet('biology-p1.svg') + topbar({ title: 'Biology 101', undo: true }) + chip('75% · tap for real size') + dock({ active: 'pen' });
+
+/* page style dialog */
+const kinds = [['blank', 'Blank'], ['lined', 'Lined'], ['grid', 'Grid'], ['dots', 'Dots'], ['cornell', 'Cornell'], ['todo', 'To-do'], ['music', 'Music'], ['iso', 'Isometric']];
+const tiles = kinds.map(([k, n]) => `<div style="width:206px;text-align:center"><div style="width:206px;height:158px;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 ${k === 'todo' ? '4px #3f51b5' : '1.5px rgba(0,0,0,.14)'};position:relative">${thumb(k, '#fbf6e9')}<div style="position:absolute;inset:0;border-radius:14px;box-shadow:inset 0 0 0 ${k === 'todo' ? '4px #3f51b5' : '1.5px rgba(0,0,0,.14)'}"></div></div><div style="font-size:21px;margin-top:8px">${n}</div></div>`);
+const papers = [['White', '#fff', false], ['Cream', '#fbf6e9', true], ['Dark', '#1f2124', false]].map(([n, c, sel]) =>
+  `<div style="text-align:center"><div style="width:84px;height:84px;border-radius:50%;background:${c};box-shadow:inset 0 0 0 ${sel ? '5px #3f51b5' : '2px rgba(0,0,0,.14)'}"></div><div style="font-size:19px;margin-top:6px">${n}</div></div>`);
+document.getElementById('s-styles').innerHTML =
+  sheet('weekly-p1.svg') + topbar({ title: 'Weekly Plan' }) + chip('75% · tap for real size') + dock({ active: 'pen' }) + '<div class="scrim"></div>' +
+  `<div class="dlg" style="left:144px;top:470px;width:962px;border-radius:44px;padding:40px 37px 28px">
+    <h2 style="font-size:35px">Page style</h2>
+    <div class="lab" style="margin:22px 0 14px">Layout</div>
+    <div style="display:grid;grid-template-columns:repeat(4,206px);gap:30px 23px">${tiles.join('')}</div>
+    <div class="lab" style="margin:30px 0 14px">Paper</div>
+    <div style="display:flex;gap:24px">${papers.join('')}</div>
+    <div style="display:flex;align-items:center;margin-top:34px"><span style="width:38px;height:38px;border:3px solid #49454f;border-radius:6px;display:inline-block;margin:0 22px 0 8px"></span><span style="font-size:24px">Apply to all pages</span><span style="margin-left:auto;color:#3f51b5;font-size:25px;font-weight:600;padding:12px 20px">Done</span></div>
+  </div>`;
+// keep the real paper for the page behind the dialog
+document.getElementById('s-styles').querySelector('.sheet').style.background = '#fbf6e9';
+
+/* tool popover */
+const palette = ['#1a1a1a', '#757575', '#e53935', '#fb8c00', '#fdd835', '#43a047', '#00acc1', '#1e88e5', '#8e24aa', '#d81b60', '#6d4c41', '#ffffff'];
+const pop = (sel = 7) => `<div class="popover">
+  ${[0, 1].map(r => `<div class="row">${palette.slice(r * 6, r * 6 + 6).map((c, i) => `<div class="c${r * 6 + i === sel ? ' sel' : ''}" style="background:${c}"></div>`).join('')}</div>`).join('')}
+  <div class="size"><div class="lbl">Size</div><div class="track"><i style="width:30%"></i><b style="left:30%"></b></div>
+  <div class="prev"><div style="width:15px;height:15px;border-radius:50%;background:${palette[sel]}"></div></div></div></div>`;
+document.getElementById('s-tools').innerHTML =
+  sheet('biology-p1.svg') + topbar({ title: 'Biology 101' }) + chip('75% · tap for real size') + pop(7) + dock({ active: 'pen', dotOpen: true, color: '#1e88e5' });
+
+/* handwriting to text: 4 steps on page 2 */
+const lassoSvg = `<svg class="abs" style="left:0;top:0" width="1250" height="2000"><path d="M110 598 C 260 578, 600 588, 900 598 S 985 640, 975 702 S 950 800, 840 806 S 360 812, 140 806 S 92 700, 110 598 Z" fill="rgba(63,81,181,.08)" stroke="#3f51b5" stroke-width="3" stroke-dasharray="14 10" stroke-linecap="round"/></svg>`;
+const selRect = { left: 112, top: 604, width: 850, height: 196 };
+const selBox = `<div class="selbox" style="left:${selRect.left}px;top:${selRect.top}px;width:${selRect.width}px;height:${selRect.height}px"><div class="h"></div></div>`;
+document.getElementById('s-lasso').innerHTML =
+  sheet('biology-p2.svg') + topbar({ title: 'Biology 101', undo: true }) + chip('75% · tap for real size') + lassoSvg + dock({ active: 'lasso' });
+document.getElementById('s-select').innerHTML =
+  sheet('biology-p2.svg') + topbar({ title: 'Biology 101', undo: true }) + chip('75% · tap for real size') + selBox + selbar(5, 1) + dock({ active: 'lasso' });
+const dlgText = (body) => `<div class="scrim"></div><div class="dlg" style="left:160px;top:780px;width:930px;border-radius:56px;padding:44px 40px 30px">
+  <h2 style="font-size:40px;font-weight:500">Convert to text</h2>
+  <div class="muted" style="font-size:22px;margin:22px 0 14px">Check it, fix any mistakes, then replace your writing.</div>
+  <div class="field">${body}</div>
+  <div class="btns" style="margin-top:34px"><span class="btn">Cancel</span><span class="btn">Copy</span><span class="btn">Replace writing</span></div></div>`;
+document.getElementById('s-textdialog').innerHTML =
+  sheet('biology-p2.svg') + topbar({ title: 'Biology 101', undo: true }) + chip('75% · tap for real size') + selBox + selbar(5, 1) + dock({ active: 'lasso' }) +
+  dlgText('Mitochondria are the<br>powerhouse of the cell.');
+const typed = `<svg class="typed" viewBox="0 0 794 1123" xmlns="http://www.w3.org/2000/svg"><g font-family="'Segoe UI', Arial, sans-serif" font-size="42" font-weight="400" fill="#202124"><text x="64" y="329">Mitochondria are the</text><text x="64" y="384">powerhouse of the cell.</text></g></svg>`;
+const selBox2 = `<div class="selbox" style="left:${wx(62)}px;top:${wy(292)}px;width:${(500) * S}px;height:${(110) * S}px"><div class="h"></div></div>`;
+const selbar1 = `<div class="selbar" style="left:262px;width:726px"><div class="t">1 selected</div>${['edit', 'shapes', 'text', 'copy', 'trash', 'export', 'close'].map((nm, i) =>
+  `<div class="ib" style="left:${208 + i * 80}px;${['shapes', 'text'].includes(nm) ? 'opacity:.35' : ''}">${ic(nm, { size: 36 })}</div>`).join('')}</div>`;
+document.getElementById('s-textresult').innerHTML =
+  sheet('biology-p2-title.svg', typed) + topbar({ title: 'Biology 101', undo: true }) + chip('75% · tap for real size') + selBox2 + selbar1 + dock({ active: 'lasso' });
+
+/* backup & sync dialog over the library */
+const divider = '<div style="height:2px;background:rgba(0,0,0,.12);margin:6px 0"></div>';
+document.getElementById('s-backup').innerHTML =
+  document.getElementById('s-library').innerHTML + '<div class="scrim"></div>' +
+  `<div class="dlg" style="left:187px;top:420px;width:875px;border-radius:40px;padding:36px 36px 22px">
+    <h2>Backup &amp; sync</h2>
+    <div class="lab" style="margin:22px 0 8px">On this tablet</div>
+    <div class="body">Every notebook is saved automatically to Documents/Inkpad. That folder survives uninstalling the app or clearing its data. Notebooks you delete go to Documents/Inkpad/Deleted.</div>
+    <div class="muted" style="font-size:20px;margin:8px 0">Saved to Documents/Inkpad · Last saved 2:14 pm</div>
+    <div class="btns"><span class="btn">Back up now</span></div>
+    ${divider}
+    <div class="lab" style="margin:14px 0 10px">Cloud copy</div>
+    <div style="display:flex;align-items:center;gap:14px;font-size:26px;font-weight:600">${ic('cloud', { size: 36 })}Inkpad</div>
+    <div style="display:flex;align-items:center;margin:16px 0 8px;font-size:24px"><span style="flex:1">Sync automatically</span>${toggle(true)}</div>
+    <div class="muted" style="font-size:20px">Up to date · Last synced 2:14 pm</div>
+    <div class="btns"><span class="btn">Stop</span><span class="btn">Change folder</span><span class="btn">Sync now</span></div>
+    ${divider}
+    <div class="lab" style="margin:14px 0 8px">Restore</div>
+    <div class="body">Bring back notebooks from any folder with Inkpad backup files, such as the cloud folder’s “Backup” subfolder. Notebooks already in the app are left alone.</div>
+    <div class="btns" style="margin-top:6px"><span class="btn">Restore from a folder…</span><span class="btn">Done</span></div>
+  </div>`;
+
+/* dark sketch page + weekly page */
+document.getElementById('s-dark').innerHTML =
+  sheet('sketch-p1.svg') + topbar({ title: 'Sketchbook', undo: true }) + chip('75% · tap for real size') + dock({ active: 'marker', color: '#fdd835' });
+document.getElementById('s-weekly').innerHTML =
+  sheet('weekly-p1.svg') + topbar({ title: 'Weekly Plan', undo: true }) + chip('75% · tap for real size') + dock({ active: 'pen' });
+</script>
+</body></html>
