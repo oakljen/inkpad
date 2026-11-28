@@ -1,43 +1,119 @@
+<div align="center">
+
+<img src="docs/icon.png" width="112" alt="Inkpad icon">
+
 # Inkpad
 
-A notebook and drawing app for Android tablets, built for the S Pen. Infinite canvas or real A4 pages,
-fast ink, shape snapping, handwriting-to-text, and automatic backup.
+**A notebook and drawing app for Android tablets, built around the S Pen.**<br>
+Real A4 pages or an infinite canvas, shape snapping, handwriting to text, and backup that survives anything.
 
-## Features
+[![Release](https://img.shields.io/github/v/release/oakljen/inkpad?style=flat-square&color=3f51b5)](https://github.com/oakljen/inkpad/releases/latest)
+![Android 11+](https://img.shields.io/badge/Android-11%2B-3ddc84?style=flat-square&logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7f52ff?style=flat-square&logo=kotlin&logoColor=white)
 
-- **Notebooks** with a library screen. Each notebook is infinite, A4 portrait or A4 landscape, with
-  lined, grid, dotted, Cornell, to-do, music and isometric paper (white, cream or dark).
-- **Real paper size:** at 100% zoom, A4 is true A4 on your screen's DPI. A4 notebooks export as real A4 PDFs.
-- **Pen, marker, eraser, lasso.** The S Pen side button erases while held, with a ring showing the eraser.
-  The eraser removes whole strokes or just the part under the circle.
-- **Shape snapping:** hold the pen still at the end of a stroke; a faint preview of the clean shape appears.
-  Lift to keep it, keep holding to cycle (square, circle, ...). Or lasso old drawings and convert them.
-- **Handwriting to text:** lasso your writing and convert it to editable typed text (on-device, Google ML Kit).
-  The English model downloads once on first use.
-- **Export** a selection, a page, or a whole notebook as PNG or PDF.
-- **Backup:** every save is mirrored to `Documents/Inkpad` on the device (survives uninstall and clear data),
-  with restore, plus optional sync to a cloud folder (OneDrive, Google Drive, ...) as PDFs and restorable files.
+</div>
+
+<p align="center"><img src="docs/features.png" alt="Inkpad features" width="100%"></p>
+
+## Get it
+
+1. Download **`Inkpad-<version>.apk`** from the [latest release](https://github.com/oakljen/inkpad/releases/latest).
+2. Open it on the tablet and allow *Install unknown apps* when asked.
+3. Open Inkpad, tap **New notebook**, and start writing.
+
+Requires Android 11 or newer. Built and tested on a Galaxy Tab S9 FE+ with the S Pen.
+
+> **Upgrading from a debug build?** A release build is signed with a different key, so Android won't install it over a
+> debug build. Use **Backup & sync** first, install the release, then restore.
+
+---
+
+## Tutorials
+
+### Snap shapes with a pause
+
+<p align="center"><img src="docs/tutorial-snap.png" alt="Hold the pen still to snap a shape" width="100%"></p>
+
+Draw a rough square, circle, triangle or line with the **Pen** or **Marker**, then keep the pen still at the end of the stroke.
+After a quarter of a second a faint blue preview of the clean shape appears, with a small buzz. Then:
+
+- **Lift the pen** to replace your stroke with the clean shape.
+- **Keep holding** (about half a second more) to switch to the next best match, for example square → circle.
+- **Move the pen** to cancel and carry on drawing.
+
+Already drew something? Lasso it with **Select**, then tap the shapes button in the bar that appears to convert it afterwards.
+You can turn this off under **More (⋮) → Hold to snap shapes**.
+
+### Erase with the S Pen button
+
+<p align="center"><img src="docs/tutorial-erase.png" alt="Erase while holding the S Pen button" width="100%"></p>
+
+Hold the side button of the S Pen and touch the screen: whatever tool you had selected becomes the eraser for that stroke, and a red ring
+shows its size. Press the button partway through a stroke and it switches to erasing. Tap the **Eraser** tool again to choose between
+**Whole stroke** and **Partial**, and to change its size.
+
+### Handwriting to text
+
+Lasso your writing with **Select** (or use **More → Select all**), then tap the **T** button in the bar that appears.
+Inkpad reads your handwriting line by line and shows what it found:
+
+- fix any mistakes in the text box,
+- **Replace writing** swaps your ink for typed text you can move, resize, edit and export, or
+- **Copy** just copies the text.
+
+Recognition runs on the tablet using Google ML Kit. The English model downloads once on first use (needs internet), then works offline.
+Writing a little larger and clearer gives the best results.
+
+### Backup and sync
+
+<p align="center"><img src="docs/tutorial-backup.png" alt="Backup and cloud sync" width="100%"></p>
+
+- **On the tablet.** After you allow *All files access* (one switch in Settings), every save is mirrored to `Documents/Inkpad`
+  as a `.inkpad` file. That folder survives uninstalling the app and clearing its data. Notebooks you delete are moved to
+  `Documents/Inkpad/Deleted` instead of vanishing.
+- **Restore.** After a reinstall, Inkpad finds the backup folder and offers to restore your notebooks. **Backup & sync → Restore from a
+  folder…** also restores from any other folder, such as a cloud copy.
+- **In the cloud.** Pick a folder in OneDrive, Google Drive or any other storage app. Each notebook is saved there as a PDF you can
+  read on your computer, plus a restorable copy in a `Backup` subfolder. It updates a few seconds after you stop writing.
+
+---
+
+## What's in the app
+
+| | |
+|---|---|
+| **Notebooks** | A library of notebooks, each with a cover colour. Pages can be infinite, **A4 portrait** or **A4 landscape**. |
+| **Paper** | Blank, lined, grid, dots, Cornell notes, to-do, music staff and isometric, on white, cream or dark paper. Set per page or for the whole notebook. |
+| **Real size** | On A4 pages, 100% zoom is true paper size for your screen. The zoom chip toggles between *fit page* and *real size*. |
+| **Tools** | Pen (pressure), marker, eraser (whole stroke or partial), lasso, undo and redo. Fingers pan and pinch-zoom, so a resting palm never draws. |
+| **Select** | Lasso, then move, resize, duplicate, delete, convert to shapes, convert to text, or export just that selection. |
+| **Export** | A selection, a page or a whole notebook, as PNG or PDF. A4 notebooks export as proper A4 PDFs. Share it or save to `Downloads/Inkpad`. |
+| **Focus** | Hide every control for a clean page, and a pages drawer with thumbnails you can reorder. |
 
 ## Permissions
 
-- **All files access:** only to keep the backup copy in `Documents/Inkpad`. Inkpad touches nothing else.
-- **Internet:** only to download the handwriting model once.
+| Permission | Why |
+|---|---|
+| All files access | Only to keep the backup in `Documents/Inkpad`. Inkpad doesn't read or change anything else. |
+| Internet | Only to download the handwriting model once. |
 
-## Build
+Nothing is sent to any server. Cloud sync goes through the storage app you choose.
 
-Requires JDK 21 and the Android SDK (platform 36).
+## Build from source
 
-```
-./gradlew assembleDebug          # debug build
-./gradlew testDebugUnitTest      # unit tests
-./gradlew assembleRelease        # signed release build (see below)
+Needs JDK 21 and the Android SDK (platform 36).
+
+```bash
+./gradlew assembleDebug        # debug APK  -> app/build/outputs/apk/debug
+./gradlew testDebugUnitTest    # unit tests
+./gradlew assembleRelease      # signed release APK (see below)
 ```
 
 ### Signing a release
 
-The signing key is kept **outside** the repository. Create a keystore and a properties file:
+The signing key stays **outside** the repository. Create a keystore and a properties file:
 
-```
+```properties
 storeFile=C:/path/to/inkpad-release.jks
 storePassword=...
 keyAlias=inkpad
@@ -45,13 +121,23 @@ keyPassword=...
 ```
 
 Save it as `~/.inkpad-signing/keystore.properties`, or point the `INKPAD_KEYSTORE_PROPS` environment variable at it.
-Without it, `assembleRelease` produces an unsigned APK. Keep the keystore backed up: a different key
-cannot update an app installed with this one.
+Without it, `assembleRelease` makes an unsigned APK. Keep the keystore backed up: a different key can't update an app installed
+with this one.
 
-## Install
+## How it's put together
 
-Download the APK from the latest release and open it on the tablet (allow "install unknown apps" once).
-Android 11 or newer.
+Kotlin with Jetpack Compose, one module, no database.
 
-A release-signed build uses a different key than debug builds, so it can't be installed over one.
-Back up first (Backup & sync) and restore after reinstalling.
+| File | Does |
+|---|---|
+| `Model.kt` | Strokes, pages, notebooks (immutable strokes, undo history per page). |
+| `CanvasView.kt` | Pen, eraser and lasso input, S Pen button, hold-to-snap preview, pan and zoom. |
+| `Shapes.kt` | Shape recogniser (line, circle/ellipse, rectangle/square, triangle, polygon). Pure Kotlin, unit-tested. |
+| `Handwriting.kt` | Line grouping and the ML Kit handwriting call. |
+| `Store.kt` | Compact binary notebook format and the on-disk library. |
+| `Backup.kt`, `CloudSync.kt` | Backup to `Documents/Inkpad` and sync to a cloud folder. |
+| `Export.kt`, `Draw.kt` | PNG/PDF export and paper rendering, shared with the on-screen canvas. |
+| `MainActivity.kt`, `LibraryUi.kt`, `SyncUi.kt` | Screens and dialogs. |
+
+The art in `docs/` is generated: HTML in `docs/src/` rendered to PNG, and the demo notebooks in `tools/demo/`
+(`python tools/demo/make_demo.py out`) write real `.inkpad` files from single-stroke handwriting fonts.

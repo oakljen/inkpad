@@ -11,3 +11,6 @@ local.properties
 *.keystore
 keystore.properties
 *.apk
+tools/demo/out/
+tools/demo/*.png
+tools/demo/__pycache__/
