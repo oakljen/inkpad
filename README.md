@@ -83,6 +83,60 @@ Writing a little larger and clearer gives the best results.
 - **In the cloud.** Pick a folder in OneDrive, Google Drive or any other storage app. Each notebook is saved there as a PDF you can
   read on your computer, plus a restorable copy in a `Backup` subfolder. It updates a few seconds after you stop writing.
 
+### Sync with your own system
+
+Inkpad can upload your notebooks to a server you run yourself, so they show up in your own tools. It is off until you set it up,
+and it never replaces the on-tablet backup or the cloud copy above; all three can run together.
+
+1. Open **Backup & sync**, find **Sync with system URL**, and enter your server's web address and a device token your server gave you.
+2. Switch **Sync with system URL** on. The token is kept in the app's private storage on the tablet.
+3. Choose notebooks one by one: the **New notebook** dialog has a **Sync with system** switch, and an open notebook has the same
+   switch in its ⋮ menu. Nothing syncs unless that notebook's switch is on. **Turn on for new notebooks** makes the switch start on.
+
+A notebook uploads a few seconds after you stop writing, when you leave it, and when the app starts. **Sync all now** re-sends every
+switched-on notebook. The status line says what happened, for example *Offline, will retry* or *Token rejected: make a new one in your
+system's settings*.
+
+#### Upload contract (for building a receiver)
+
+`PUT {url}/api/notebooks/{notebookId}` where `notebookId` matches `[A-Za-z0-9-]{1,64}`.
+
+- Headers: `Authorization: Bearer <token>` and `Content-Type: multipart/form-data`. No `Origin` header is sent.
+- Parts, in this order:
+
+| Part | Content | Limit |
+|---|---|---|
+| `title` | text | 1 to 200 characters |
+| `modifiedAt` | epoch milliseconds, as text | |
+| `pageCount` | integer, as text | 1 to 100 (a longer notebook sends its first 100 pages) |
+| `file` | the notebook's `.inkpad` file, `application/octet-stream` | 20 MB |
+| `page-0` ... `page-{N-1}` | one PNG per page, `image/png`, cropped to its content with the paper background | 5 MB each |
+
+- The whole request is at most 60 MB. The body is streamed, not buffered.
+
+Responses (errors are JSON with a `message`):
+
+| Status | Meaning | Inkpad does |
+|---|---|---|
+| `200` | `{"notebookId", "pageUrl", "status": "unchanged" \| "updated" \| "created", "pagesChanged": [indexes]}` | marks this version as sent |
+| `400` | invalid request | shows the message, no retry |
+| `401` | bad, revoked or expired token | shows *Token rejected*, stops until the token is changed |
+| `403` | token not allowed to upload | shows the message, no retry |
+| `409` | `stale`: the server already has a newer `modifiedAt` | treats it as done |
+| `413` | too large | shows the message, no retry |
+| `415` | unsupported type (a page is not a PNG) | shows the message, no retry |
+| `429` | rate limited, optionally with `Retry-After` (seconds) | retries |
+| `503` | try again later | retries |
+
+Retries: `429`, `503` and network errors are retried up to four times with a doubling wait (2, 4, 8 seconds), or the `Retry-After`
+value when given. If the server asks for more than a minute, Inkpad gives up for now and tries again on the next save or app start.
+No other `4xx` is ever retried.
+
+`unchanged` means the server already holds this exact `modifiedAt` for that notebook, so sending it again does nothing and costs
+nothing. A good receiver compares `modifiedAt` (older is `409`, equal is `unchanged`) and may skip re-processing a page whose PNG hash
+has not changed; `pagesChanged` lists the pages it did process. Inkpad also remembers the last `modifiedAt` it sent per notebook and
+does not re-send an unchanged one.
+
 ---
 
 ## What's in the app
