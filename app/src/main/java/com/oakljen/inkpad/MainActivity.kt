@@ -184,6 +184,14 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
         var popover by remember { mutableStateOf(false) }
         var showExport by remember { mutableStateOf(false) }
         var barOpen by rememberSaveable { mutableStateOf(false) }
+        var panel by remember { mutableStateOf(Panel.NONE) } // which bottom chip is expanded; always starts collapsed
+        var strokesSeen by remember { mutableStateOf(cs.strokeStarts) }
+        androidx.compose.runtime.LaunchedEffect(cs.strokeStarts) {
+            // Pen-down collapses the panel; cs.begin already ran, so the first point is kept.
+            panel = panelAfterStroke(panel, strokesSeen, cs.strokeStarts)
+            if (panel != Panel.PEN) popover = false
+            strokesSeen = cs.strokeStarts
+        }
         val scope = rememberCoroutineScope()
         var showStyle by remember { mutableStateOf(false) }
         var showDelete by remember { mutableStateOf(false) }
@@ -257,7 +265,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     onStyle = { showStyle = true },
                     onExport = { quickExport() },
                     onExportOptions = { showExport = true },
-                    onCollapse = { barOpen = false },
+                    onCollapse = { barOpen = false; panel = Panel.NONE },
                     onFocus = { focus = true; drawer = false; popover = false },
                     ts = ts,
                 ) }
@@ -269,12 +277,75 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     )
                 }
 
-                Box(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 18.dp)) {
+                val penShown = bottomControls(!barOpen, panel, Panel.PEN)
+                val zoomShown = bottomControls(!barOpen, panel, Panel.ZOOM)
+                val pct = (page.zoom / Scale.z100 * 100f).roundToInt()
+                val zoomClick = {
                     // 100% = real paper size. Tap: jump to 100%, or back to fit-page if already there.
-                    val pct = (page.zoom / Scale.z100 * 100f).roundToInt()
-                    Chip(if (pct == 100) "100% real size · tap to fit" else "$pct% · tap for real size") {
-                        if (kotlin.math.abs(page.zoom - Scale.z100) < 0.01f * Scale.z100) cs.fitView(page, nb.sheet(), dens)
-                        else cs.realSize(page)
+                    if (kotlin.math.abs(page.zoom - Scale.z100) < 0.01f * Scale.z100) cs.fitView(page, nb.sheet(), dens)
+                    else cs.realSize(page)
+                }
+                val zoomLabel = if (pct == 100) "100% real size · tap to fit" else "$pct% · tap for real size"
+                if (zoomShown == BottomControls.ALWAYS) {
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 18.dp)) { Chip(zoomLabel, zoomClick) }
+                } else {
+                    // Bar folded: zoom is one chip bottom-right that grows into the zoom control; it folds away at pen-down.
+                    Box(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp)) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = zoomShown == BottomControls.PANEL,
+                            enter = expandIn(tween(200, easing = LinearOutSlowInEasing), expandFrom = Alignment.BottomEnd) { IntSize(it.height, it.height) },
+                            exit = shrinkOut(tween(160, easing = FastOutLinearInEasing), shrinkTowards = Alignment.BottomEnd) { IntSize(it.height, it.height) },
+                        ) {
+                            Row(
+                                Modifier.shadow(8.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
+                                    .background(UiSurface).padding(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Chip(zoomLabel, zoomClick)
+                                IconBtn(Ic.ZOOM, { panel = togglePanel(panel, Panel.ZOOM) }, active = true, size = 48.dp)
+                            }
+                        }
+                        if (zoomShown == BottomControls.CHIP) {
+                            Box(
+                                Modifier.shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                                    .background(UiSurface).padding(4.dp),
+                            ) { IconBtn(Ic.ZOOM, { panel = togglePanel(panel, Panel.ZOOM) }, size = 48.dp) }
+                        }
+                    }
+                }
+                if (penShown != BottomControls.ALWAYS) {
+                    // Bar folded: the pen options are one chip bottom-left that grows into the tool dock; folds away at pen-down.
+                    Box(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 24.dp)) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = penShown == BottomControls.PANEL,
+                            enter = expandIn(tween(200, easing = LinearOutSlowInEasing), expandFrom = Alignment.BottomStart) { IntSize(it.height, it.height) },
+                            exit = shrinkOut(tween(160, easing = FastOutLinearInEasing), shrinkTowards = Alignment.BottomStart) { IntSize(it.height, it.height) },
+                        ) {
+                            Row(
+                                Modifier.shadow(8.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
+                                    .background(UiSurface).padding(4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                IconBtn(Ic.TUNE, { panel = togglePanel(panel, Panel.PEN); popover = false }, active = true, size = 48.dp)
+                                ToolDock(
+                                    ts, popover, penErase = cs.penButtonDown,
+                                    onPick = { t ->
+                                        if (ts.tool == t && t != Tool.LASSO) popover = !popover
+                                        else { ts.tool = t; popover = false }
+                                    },
+                                    onColor = { popover = !popover },
+                                    flat = true,
+                                )
+                            }
+                        }
+                        if (penShown == BottomControls.CHIP) {
+                            Box(
+                                Modifier.shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                                    .background(UiSurface).padding(4.dp),
+                            ) { IconBtn(Ic.TUNE, { panel = togglePanel(panel, Panel.PEN) }, size = 48.dp) }
+                        }
                     }
                 }
 
@@ -341,7 +412,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     }
                 }
 
-                ToolDock(
+                if (penShown == BottomControls.ALWAYS) ToolDock(
                     ts, popover, penErase = cs.penButtonDown,
                     onPick = { t ->
                         if (ts.tool == t && t != Tool.LASSO) popover = !popover
@@ -524,12 +595,12 @@ fun TopBar(
 @Composable
 fun ToolDock(
     ts: ToolState, popoverOpen: Boolean, penErase: Boolean,
-    onPick: (Tool) -> Unit, onColor: () -> Unit, modifier: Modifier = Modifier,
+    onPick: (Tool) -> Unit, onColor: () -> Unit, modifier: Modifier = Modifier, flat: Boolean = false,
 ) {
     val shown = if (penErase) Tool.ERASER else ts.tool
     Row(
-        modifier.shadow(10.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
-            .background(UiSurface).padding(horizontal = 8.dp, vertical = 7.dp),
+        (if (flat) modifier else modifier.shadow(10.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+            .background(UiSurface)).padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {

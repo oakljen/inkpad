@@ -202,4 +202,31 @@ class InkpadTest {
         assertEquals(drifted, snapPan(false, drifted, fit))
         assertEquals(Pair(0f, 0f), fitPanFor(1600f, null, 2f, 1f))
     }
+
+    @Test
+    fun bottomControlsFollowTheTopBarAndPanel() {
+        for (p in Panel.values()) for (m in listOf(Panel.PEN, Panel.ZOOM))
+            assertEquals(BottomControls.ALWAYS, bottomControls(false, p, m))
+        assertEquals(BottomControls.CHIP, bottomControls(true, Panel.NONE, Panel.PEN))
+        assertEquals(BottomControls.CHIP, bottomControls(true, Panel.NONE, Panel.ZOOM))
+        assertEquals(BottomControls.PANEL, bottomControls(true, Panel.PEN, Panel.PEN))
+        assertEquals(BottomControls.CHIP, bottomControls(true, Panel.PEN, Panel.ZOOM)) // only one open at a time
+        assertEquals(BottomControls.PANEL, bottomControls(true, Panel.ZOOM, Panel.ZOOM))
+        assertEquals(BottomControls.CHIP, bottomControls(true, Panel.ZOOM, Panel.PEN))
+    }
+
+    @Test
+    fun openingOnePanelClosesTheOther() {
+        assertEquals(Panel.PEN, togglePanel(Panel.NONE, Panel.PEN))
+        assertEquals(Panel.ZOOM, togglePanel(Panel.PEN, Panel.ZOOM))
+        assertEquals(Panel.NONE, togglePanel(Panel.ZOOM, Panel.ZOOM))
+    }
+
+    @Test
+    fun panelCollapsesOnPenDownOnly() {
+        assertEquals(Panel.NONE, panelAfterStroke(Panel.PEN, 3, 4))
+        assertEquals(Panel.NONE, panelAfterStroke(Panel.ZOOM, 3, 4))
+        assertEquals(Panel.PEN, panelAfterStroke(Panel.PEN, 3, 3))
+        assertEquals(Panel.NONE, panelAfterStroke(Panel.NONE, 3, 3))
+    }
 }

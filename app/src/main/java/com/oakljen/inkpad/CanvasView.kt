@@ -80,6 +80,8 @@ class CanvasState {
 
     /** True while the S Pen button (or the pen's eraser end) is active, even when hovering. */
     var penButtonDown by mutableStateOf(false)
+    /** Counts strokes begun (pen-down); the UI collapses its bottom-left panel when this changes. */
+    var strokeStarts by mutableStateOf(0)
     /** Pen position in screen px while hovering or touching (null when out of range). */
     var hoverPos by mutableStateOf<Offset?>(null)
 
@@ -511,6 +513,7 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
                             if (t == PointerType.Stylus) p.coerceIn(0.05f, 1f) else 1f
                         var lastPr = pr(down.type, down.pressure)
                         cs.begin(page, ts, tool, dens, down.position, lastPr)
+                        cs.strokeStarts++ // after begin: the first point is already recorded where the pen touched
                         // Hold-to-snap: pen still at the end of a stroke -> a faint preview of the clean shape
                         // appears; lift to keep it, keep holding to cycle (square -> circle), move to cancel.
                         var anchor = down.position
@@ -733,3 +736,19 @@ fun fitPanFor(viewW: Float, sheet: Rect?, dens: Float, z: Float): Pair<Float, Fl
 /** Pan after a pinch: at the zoom detent the page snaps to its fitted position, otherwise it stays where it is. */
 fun snapPan(zoomSnapped: Boolean, pan: Pair<Float, Float>, fitPan: Pair<Float, Float>): Pair<Float, Float> =
     if (zoomSnapped) fitPan else pan
+
+/** Which bottom chip is expanded; only one at a time. */
+enum class Panel { NONE, PEN, ZOOM }
+
+/** What one bottom control shows: its chip alone, its full panel, or (top bar open) today's always-visible control. */
+enum class BottomControls { CHIP, PANEL, ALWAYS }
+
+fun bottomControls(topBarFolded: Boolean, expanded: Panel, mine: Panel): BottomControls =
+    if (!topBarFolded) BottomControls.ALWAYS else if (expanded == mine) BottomControls.PANEL else BottomControls.CHIP
+
+/** Tapping a chip opens its panel (closing the other one); tapping the open one closes it. */
+fun togglePanel(current: Panel, tapped: Panel): Panel = if (current == tapped) Panel.NONE else tapped
+
+/** The panel stays as it is unless a stroke has begun since last looked at; then it collapses. */
+fun panelAfterStroke(expanded: Panel, strokeStartsSeen: Int, strokeStartsNow: Int): Panel =
+    if (strokeStartsNow != strokeStartsSeen) Panel.NONE else expanded
