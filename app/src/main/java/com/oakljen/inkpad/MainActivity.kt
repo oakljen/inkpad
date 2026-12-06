@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
         Backup.init(this)
         Library.migrate(this)
         CloudSync.load(this)
+        OmniSync.load(this)
+        OmniSync.start(this)
         setContent { App(onActive = { active = it }) }
     }
 
@@ -108,6 +110,7 @@ class MainActivity : ComponentActivity() {
         active?.let { nb ->
             runCatching { Store.save(nb, Library.file(this, nb.id)) }
             CloudSync.request(this, nb)
+            OmniSync.request(this, nb)
         }
     }
 }
@@ -123,6 +126,7 @@ fun App(onActive: (Notebook?) -> Unit) {
             open?.let {
                 runCatching { Store.save(it, Library.file(ctx, it.id)) }
                 CloudSync.request(ctx, it) // push the latest PDF to the OneDrive folder
+                OmniSync.request(ctx, it)
             }
             open = null; onActive(null); refresh()
         }
@@ -177,6 +181,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
             snapshotFlow { nb.rev }.collectLatest {
                 delay(8000)
                 CloudSync.request(ctx, nb)
+                OmniSync.request(ctx, nb)
             }
         }
 
