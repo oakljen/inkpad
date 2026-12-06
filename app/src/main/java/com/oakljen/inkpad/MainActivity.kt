@@ -135,6 +135,7 @@ fun App(onActive: (Notebook?) -> Unit) {
     MaterialTheme(colorScheme = appColorScheme(dark)) {
         var open by remember { mutableStateOf<Notebook?>(null) }
         var metas by remember { mutableStateOf(Library.list(ctx)) }
+        var lastClosedId by remember { mutableStateOf<String?>(null) }
         fun refresh() { metas = Library.list(ctx) }
         fun close() {
             open?.let {
@@ -142,12 +143,14 @@ fun App(onActive: (Notebook?) -> Unit) {
                 CloudSync.request(ctx, it) // push the latest PDF to the OneDrive folder
                 SystemSync.request(ctx, it)
             }
+            open?.let { lastClosedId = it.id }
             open = null; onActive(null); refresh()
         }
         val nb = open
         if (nb == null) {
             LibraryScreen(
-                metas,
+                metas.sortedByDescending { it.id == lastClosedId }, // a notebook closed by accident is first: one tap to reopen
+                
                 onOpen = { id ->
                     val loaded = Store.load(Library.file(ctx, id))
                     if (loaded == null) Toast.makeText(ctx, "Could not open that notebook", Toast.LENGTH_LONG).show()
@@ -239,7 +242,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                         Modifier.align(Alignment.TopStart).padding(10.dp)
                             .shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
                             .background(UiSurface).padding(4.dp),
-                    ) { IconBtn(Ic.PAGES, { barOpen = true }) }
+                    ) { IconBtn(Ic.MENU, { barOpen = true }, size = 48.dp) }
                 }
                 // The bar grows out of the chip's corner (about 200 ms, decelerating) and folds back into it.
                 AnimatedVisibility(
@@ -438,33 +441,33 @@ fun TopBar(
     Row(
         modifier.widthIn(max = 980.dp).fillMaxWidth()
             .shadow(8.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
-            .background(UiSurface).padding(horizontal = 6.dp, vertical = 5.dp),
+            .background(UiSurface).padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconBtn(Ic.BOOKS, onBack)
-        IconBtn(Ic.CLOSE, onCollapse) // folds the bar back into its chip
-        IconBtn(Ic.PAGES, onPages, active = drawer)
+        // First item, exactly where the chip was: a tap here folds the bar back into the chip.
+        IconBtn(Ic.MENU, onCollapse, active = true, size = 48.dp)
+        IconBtn(Ic.PAGES, onPages, active = drawer, size = 48.dp)
         Sep()
-        IconBtn(Ic.LEFT, { nb.current = nb.current - 1; nb.touch() }, enabled = nb.current > 0, size = 38.dp)
+        IconBtn(Ic.LEFT, { nb.current = nb.current - 1; nb.touch() }, enabled = nb.current > 0, size = 48.dp)
         Text(
             "${nb.current + 1} / ${nb.pages.size}", color = UiInk, fontSize = 15.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
-        IconBtn(Ic.RIGHT, { nb.current = nb.current + 1; nb.touch() }, enabled = nb.current < nb.pages.lastIndex, size = 38.dp)
+        IconBtn(Ic.RIGHT, { nb.current = nb.current + 1; nb.touch() }, enabled = nb.current < nb.pages.lastIndex, size = 48.dp)
         val symbol = remember(nb.cover) { decodeCoverIcon(nb.cover) }
         if (symbol !is CoverIcon.None) CoverIconView(symbol, UiMuted, 20.dp)
         Text(
             nb.title, color = UiMuted, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
         )
-        IconBtn(Ic.STYLE, onStyle)
+        IconBtn(Ic.STYLE, onStyle, size = 48.dp)
         Sep()
-        IconBtn(Ic.UNDO, { page.undo(); cs.clearSelection() }, enabled = page.canUndo)
-        IconBtn(Ic.REDO, { page.redo(); cs.clearSelection() }, enabled = page.canRedo)
+        IconBtn(Ic.UNDO, { page.undo(); cs.clearSelection() }, enabled = page.canUndo, size = 48.dp)
+        IconBtn(Ic.REDO, { page.redo(); cs.clearSelection() }, enabled = page.canRedo, size = 48.dp)
         Sep()
-        IconBtn(Ic.EXPORT, onExport)
+        IconBtn(Ic.EXPORT, onExport, size = 48.dp)
         Box {
-            IconBtn(Ic.MORE, { menu = true })
+            IconBtn(Ic.MORE, { menu = true }, size = 48.dp)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (SystemSync.offersChoice) {
                     var syncOn by remember(nb.id) { mutableStateOf(SystemSync.isOn(ctx, nb.id)) }
@@ -502,7 +505,19 @@ fun TopBar(
                 )
             }
         }
-        IconBtn(Ic.FOCUS, onFocus)
+        IconBtn(Ic.FOCUS, onFocus, size = 48.dp)
+        // Leaving the notebook lives alone at the far end: a labelled button, a gap and a divider away from everything else.
+        Spacer(Modifier.width(8.dp))
+        Sep()
+        Spacer(Modifier.width(8.dp))
+        Row(
+            Modifier.height(48.dp).clip(RoundedCornerShape(12.dp)).background(UiSubtle).clickable(onClick = onBack)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            InkIcon(Ic.BOOKS, UiInk, 22.dp)
+            Text("Library", color = UiInk, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
