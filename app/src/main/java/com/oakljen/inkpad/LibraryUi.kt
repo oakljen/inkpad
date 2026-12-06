@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 
-private val LibBg = Color(0xFFF1EFEA)
 
 @Composable
 fun LibraryScreen(
@@ -66,7 +65,7 @@ fun LibraryScreen(
     var deleting by remember { mutableStateOf<Meta?>(null) }
 
     var showSync by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(LibBg).safeDrawingPadding().padding(horizontal = 28.dp, vertical = 20.dp)) {
+    Column(Modifier.fillMaxSize().background(UiLibraryBg).safeDrawingPadding().padding(horizontal = 28.dp, vertical = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text("Notebooks", color = UiInk, fontSize = 32.sp, fontWeight = FontWeight.Bold)
@@ -88,7 +87,7 @@ fun LibraryScreen(
             item {
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(0.75f).clip(RoundedCornerShape(16.dp))
-                        .border(BorderStroke(2.dp, Color(0x33000000)), RoundedCornerShape(16.dp))
+                        .border(BorderStroke(2.dp, UiBorder), RoundedCornerShape(16.dp))
                         .clickable { showNew = true },
                     contentAlignment = Alignment.Center,
                 ) {

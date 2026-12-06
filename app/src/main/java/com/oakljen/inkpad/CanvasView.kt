@@ -620,7 +620,7 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
             if (sheet == null) {
                 drawPaper(page.paper, page.pattern, vis, z)
             } else {
-                drawRect(Color(0xFFCFCDC7), vis.topLeft, vis.size)
+                drawRect(UiCanvasSurround, vis.topLeft, vis.size)
                 for (i in 1..4) {
                     val e = i * 1.6f * d / z
                     drawRect(

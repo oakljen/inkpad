@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -13,6 +14,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.shrinkOut
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,13 +84,6 @@ import java.io.File
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-val UiSurface = Color(0xFFFAF9F6)
-val UiSubtle = Color(0xFFECEAE4)
-val UiInk = Color(0xFF1F1F23)
-val UiMuted = Color(0xFF6B6B73)
-val UiBackdrop = Color(0xFFD9D7D1)
-val UiOutline = Color(0x1F000000)
-
 val PALETTE = intArrayOf(
     0xFF1A1A1A.toInt(), 0xFF757575.toInt(), 0xFFE53935.toInt(), 0xFFFB8C00.toInt(),
     0xFFFDD835.toInt(), 0xFF43A047.toInt(), 0xFF00ACC1.toInt(), 0xFF1E88E5.toInt(),
@@ -95,6 +96,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppTheme.load(this)
         enableEdgeToEdge()
         val m = resources.displayMetrics
         Scale.z100 = (((m.xdpi + m.ydpi) / 2f) / 96f).coerceIn(0.5f, 6f)
@@ -121,7 +123,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(onActive: (Notebook?) -> Unit) {
     val ctx = LocalContext.current
-    MaterialTheme(colorScheme = lightColorScheme(primary = ACCENT)) {
+    val dark = isDarkTheme(AppTheme.mode, androidx.compose.foundation.isSystemInDarkTheme())
+    if (AppTheme.dark != dark) AppTheme.dark = dark
+    // Status and navigation bar icons follow the app theme, not just the device's.
+    androidx.compose.runtime.SideEffect {
+        (ctx as? ComponentActivity)?.enableEdgeToEdge(
+            statusBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = if (dark) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+        )
+    }
+    MaterialTheme(colorScheme = appColorScheme(dark)) {
         var open by remember { mutableStateOf<Notebook?>(null) }
         var metas by remember { mutableStateOf(Library.list(ctx)) }
         fun refresh() { metas = Library.list(ctx) }
@@ -229,7 +240,12 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                             .background(UiSurface).padding(4.dp),
                     ) { IconBtn(Ic.PAGES, { barOpen = true }) }
                 }
-                if (barOpen) TopBar(
+                // The bar grows out of the chip's corner (about 200 ms, decelerating) and folds back into it.
+                AnimatedVisibility(
+                    visible = barOpen, modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                    enter = expandIn(tween(200, easing = LinearOutSlowInEasing), expandFrom = Alignment.TopStart) { IntSize(it.height, it.height) },
+                    exit = shrinkOut(tween(160, easing = FastOutLinearInEasing), shrinkTowards = Alignment.TopStart) { IntSize(it.height, it.height) },
+                ) { TopBar(
                     nb, page, cs, drawer,
                     onBack = onBack,
                     onFit = { cs.fitView(page, nb.sheet(), dens) },
@@ -240,8 +256,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     onCollapse = { barOpen = false },
                     onFocus = { focus = true; drawer = false; popover = false },
                     ts = ts,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(10.dp),
-                )
+                ) }
 
                 if (drawer) {
                     PagesDrawer(
@@ -473,6 +488,10 @@ fun TopBar(
                     onClick = { ts.snapShapes = !ts.snapShapes; menu = false },
                 )
                 DropdownMenuItem(text = { Text("Export options…") }, onClick = { onExportOptions(); menu = false })
+                DropdownMenuItem(
+                    text = { Text("Theme: ${THEME_NAMES[AppTheme.mode]}") },
+                    onClick = { AppTheme.setMode(ctx, (AppTheme.mode + 1) % 3); menu = false },
+                )
                 DropdownMenuItem(text = { Text("Fit page to screen") }, onClick = { onFit(); menu = false })
                 DropdownMenuItem(
                     text = { Text("Clear page (undoable)") },
@@ -750,7 +769,7 @@ fun TextConvertDialog(strokes: List<Ink>, onApply: (String) -> Unit, onDismiss: 
                         androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
                         Text(status)
                     }
-                    error != null -> Text(error!!, color = Color(0xFFB3261E))
+                    error != null -> Text(error!!, color = UiWarn)
                     else -> {
                         Text("Check it, fix any mistakes, then replace your writing.", color = UiMuted, fontSize = 13.sp)
                         OutlinedTextField(text, { text = it }, minLines = 2, modifier = Modifier.fillMaxWidth())

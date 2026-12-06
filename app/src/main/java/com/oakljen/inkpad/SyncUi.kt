@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,7 +52,7 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-private val Warn = Color(0xFFB3261E)
+private val Warn get() = UiWarn
 
 private fun installed(ctx: Context, pkg: String) =
     runCatching { ctx.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
@@ -96,7 +97,7 @@ fun SyncChip(onClick: () -> Unit) {
     }
     Row(
         Modifier.clip(RoundedCornerShape(14.dp))
-            .background(if (warn) Color(0xFFFDE7E7) else UiSubtle)
+            .background(if (warn) UiWarnBg else UiSubtle)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,6 +230,20 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("Backup & sync", color = UiInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+
+                // ---- appearance ----
+                Text("Appearance", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    THEME_NAMES.forEachIndexed { i, n ->
+                        val on = AppTheme.mode == i
+                        Box(
+                            Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) ACCENT else UiSubtle)
+                                .clickable { AppTheme.setMode(ctx, i) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                        ) { Text(n, color = if (on) Color.White else UiInk, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
+                    }
+                }
+
+                HorizontalDivider(color = UiOutline)
 
                 // ---- on this device ----
                 Text("On this tablet", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)

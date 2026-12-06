@@ -181,4 +181,12 @@ class InkpadTest {
         assertEquals(fit * 0.8f, snapZoom(fit * 0.8f, fit), 0f)
         assertEquals(1.5f, fitZoomFor(1600f, null, 2f, 1.5f), 0f)
     }
+
+    @Test
+    fun themeChoiceSystemFollowsDevice() {
+        assertTrue(isDarkTheme(THEME_SYSTEM, systemDark = true))
+        assertFalse(isDarkTheme(THEME_SYSTEM, systemDark = false))
+        assertFalse(isDarkTheme(THEME_LIGHT, systemDark = true))
+        assertTrue(isDarkTheme(THEME_DARK, systemDark = false))
+    }
 }
