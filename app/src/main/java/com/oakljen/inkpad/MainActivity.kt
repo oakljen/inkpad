@@ -526,7 +526,7 @@ fun ToolDock(
             Sep()
             Box(
                 Modifier.size(38.dp).clip(CircleShape).background(Color(ts.color))
-                    .border(BorderStroke(if (popoverOpen) 3.dp else 1.dp, if (popoverOpen) ACCENT else UiOutline), CircleShape)
+                    .border(BorderStroke(if (popoverOpen) 3.dp else 1.dp, if (popoverOpen) ACCENT else UiBorder), CircleShape)
                     .clickable(onClick = onColor),
             )
         }
