@@ -103,8 +103,8 @@ class MainActivity : ComponentActivity() {
         Library.migrate(this)
         CloudSync.load(this)
         UpdateCheck.check(this)
-        OmniSync.load(this)
-        OmniSync.start(this)
+        SystemSync.load(this)
+        SystemSync.start(this)
         setContent { App(onActive = { active = it }) }
     }
 
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
         active?.let { nb ->
             runCatching { Store.save(nb, Library.file(this, nb.id)) }
             CloudSync.request(this, nb)
-            OmniSync.request(this, nb)
+            SystemSync.request(this, nb)
         }
     }
 }
@@ -129,7 +129,7 @@ fun App(onActive: (Notebook?) -> Unit) {
             open?.let {
                 runCatching { Store.save(it, Library.file(ctx, it.id)) }
                 CloudSync.request(ctx, it) // push the latest PDF to the OneDrive folder
-                OmniSync.request(ctx, it)
+                SystemSync.request(ctx, it)
             }
             open = null; onActive(null); refresh()
         }
@@ -142,8 +142,9 @@ fun App(onActive: (Notebook?) -> Unit) {
                     if (loaded == null) Toast.makeText(ctx, "Could not open that notebook", Toast.LENGTH_LONG).show()
                     else { open = loaded; onActive(loaded) }
                 },
-                onCreate = { n ->
+                onCreate = { n, sync ->
                     val created = Library.create(ctx, n)
+                    SystemSync.setOn(ctx, created.id, sync)
                     open = created; onActive(created)
                 },
                 onRename = { id, t -> Library.update(ctx, id) { it.title = t }; refresh() },
@@ -186,7 +187,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
             snapshotFlow { nb.rev }.collectLatest {
                 delay(8000)
                 CloudSync.request(ctx, nb)
-                OmniSync.request(ctx, nb)
+                SystemSync.request(ctx, nb)
             }
         }
 
@@ -417,6 +418,7 @@ fun TopBar(
     ts: ToolState, modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Row(
         modifier.widthIn(max = 980.dp).fillMaxWidth()
             .shadow(8.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp))
@@ -446,6 +448,18 @@ fun TopBar(
         Box {
             IconBtn(Ic.MORE, { menu = true })
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (SystemSync.offersChoice) {
+                    var syncOn by remember(nb.id) { mutableStateOf(SystemSync.isOn(ctx, nb.id)) }
+                    DropdownMenuItem(
+                        text = { Text(if (syncOn) "Sync with system: ON" else "Sync with system: OFF") },
+                        onClick = {
+                            syncOn = !syncOn
+                            SystemSync.setOn(ctx, nb.id, syncOn)
+                            if (syncOn) SystemSync.request(ctx, nb)
+                            menu = false
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Select all") },
                     onClick = { ts.tool = Tool.LASSO; cs.selectAll(page); menu = false },

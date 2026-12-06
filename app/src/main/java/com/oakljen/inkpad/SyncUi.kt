@@ -299,8 +299,8 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
 
                 HorizontalDivider(color = UiOutline)
 
-                // ---- Omni ----
-                OmniSection()
+                // ---- your own system ----
+                SystemSection()
 
                 HorizontalDivider(color = UiOutline)
 
@@ -336,20 +336,20 @@ fun UpdateBanner() {
     }
 }
 
-/** Omni notebooks: server address, device token, on/off, and a status line. */
+/** Sync with system URL: server address, device token, on/off, and a status line. */
 @Composable
-private fun OmniSection() {
+private fun SystemSection() {
     val ctx = LocalContext.current
-    var url by remember { mutableStateOf(OmniSync.url) }
-    var token by remember { mutableStateOf(OmniSync.token) }
-    val dirty = url.trim() != OmniSync.url || token.trim() != OmniSync.token
-    Text("Omni notebooks", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    var url by remember { mutableStateOf(SystemSync.url) }
+    var token by remember { mutableStateOf(SystemSync.token) }
+    val dirty = url.trim() != SystemSync.url || token.trim() != SystemSync.token
+    Text("Sync with system URL", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     Text(
-        "Upload every notebook to your Omni server. Make a device token in Omni Settings and paste it here.",
+        "Upload your notebooks to your own server. Paste its web address and a device token from its settings. You choose which notebooks sync.",
         color = UiInk, fontSize = 14.sp,
     )
     OutlinedTextField(
-        url, { url = it }, label = { Text("Omni address") }, singleLine = true,
+        url, { url = it }, label = { Text("System URL") }, singleLine = true,
         placeholder = { Text("https://") }, modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
@@ -357,24 +357,30 @@ private fun OmniSection() {
         visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
     )
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Sync to Omni", color = UiInk, modifier = Modifier.weight(1f))
-        Switch(OmniSync.enabled, {
-            if (dirty) OmniSync.configure(ctx, url, token)
-            OmniSync.setEnabled(ctx, it)
-            if (it) OmniSync.start(ctx)
+        Text("Sync with system URL", color = UiInk, modifier = Modifier.weight(1f))
+        Switch(SystemSync.enabled, {
+            if (dirty) SystemSync.configure(ctx, url, token)
+            SystemSync.setEnabled(ctx, it)
+            if (it) SystemSync.start(ctx)
         })
     }
-    val s = OmniSync.status
+    if (SystemSync.enabled) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Turn on for new notebooks", color = UiInk, modifier = Modifier.weight(1f))
+            Switch(SystemSync.syncNewByDefault, { SystemSync.setSyncNewByDefault(ctx, it) })
+        }
+    }
+    val s = SystemSync.status
     val bad = s.startsWith("Sync failed") || s.startsWith("Token rejected") || s.startsWith("Address")
     Text(
-        listOf(s, OmniSync.describeLast()).filter { it.isNotEmpty() }.joinToString(" · "),
+        listOf(s, SystemSync.describeLast()).filter { it.isNotEmpty() }.joinToString(" · "),
         color = if (bad) Warn else UiMuted, fontSize = 13.sp,
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        TextButton({ OmniSync.configure(ctx, url, token) }, enabled = dirty) { Text("Save") }
+        TextButton({ SystemSync.configure(ctx, url, token) }, enabled = dirty) { Text("Save") }
         TextButton({
-            if (dirty) OmniSync.configure(ctx, url, token)
-            OmniSync.syncAll(ctx)
-        }, enabled = !OmniSync.busy && OmniSync.enabled) { Text("Sync all now") }
+            if (dirty) SystemSync.configure(ctx, url, token)
+            SystemSync.syncAll(ctx)
+        }, enabled = !SystemSync.busy && SystemSync.enabled) { Text("Sync all now") }
     }
 }

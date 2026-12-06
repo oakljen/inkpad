@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,7 +54,7 @@ private val LibBg = Color(0xFFF1EFEA)
 fun LibraryScreen(
     metas: List<Meta>,
     onOpen: (String) -> Unit,
-    onCreate: (Notebook) -> Unit,
+    onCreate: (Notebook, Boolean) -> Unit,
     onRename: (String, String) -> Unit,
     onRecolor: (String, Int) -> Unit,
     onDelete: (String) -> Unit,
@@ -111,7 +112,7 @@ fun LibraryScreen(
         NewNotebookDialog(
             defaultTitle = "Notebook ${metas.size + 1}",
             onDismiss = { showNew = false },
-            onCreate = { showNew = false; onCreate(it) },
+            onCreate = { n, sync -> showNew = false; onCreate(n, sync) },
         )
     }
     renaming?.let { m ->
@@ -212,12 +213,13 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCreate: (Notebook) -> Unit) {
+private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCreate: (Notebook, Boolean) -> Unit) {
     var title by remember { mutableStateOf(defaultTitle) }
     var format by remember { mutableStateOf(FORMAT_SCREEN) }
     var pattern by remember { mutableStateOf(Page.PATTERN_LINED) }
     var paper by remember { mutableStateOf(0) }
     var color by remember { mutableStateOf(COVER_COLORS[0]) }
+    var sync by remember { mutableStateOf(systemNewNotebookStart(SystemSync.syncNewByDefault)) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(26.dp), color = UiSurface) {
@@ -251,10 +253,16 @@ private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCre
                 }
                 Text("Cover", color = UiMuted, fontSize = 13.sp)
                 ColorRow(color) { color = it }
+                if (SystemSync.offersChoice) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sync with system", color = UiInk, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                        Switch(sync, { sync = it })
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onDismiss) { Text("Cancel") }
                     TextButton({
-                        onCreate(Notebook.blank(title.trim().ifEmpty { defaultTitle }, color, format, pattern, paper))
+                        onCreate(Notebook.blank(title.trim().ifEmpty { defaultTitle }, color, format, pattern, paper), SystemSync.offersChoice && sync)
                     }) { Text("Create") }
                 }
             }

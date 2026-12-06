@@ -22,32 +22,38 @@ import java.util.Date
 
 // ---- Pure logic (unit-tested; no Android types) ----
 
-const val OMNI_MAX_PAGES = 100
-const val OMNI_MAX_FILE_BYTES = 20L * 1024 * 1024
-const val OMNI_MAX_PNG_BYTES = 5L * 1024 * 1024
-const val OMNI_MAX_TOTAL_BYTES = 60L * 1024 * 1024
-const val OMNI_TOKEN_REJECTED = "Token rejected: make a new one in Omni Settings"
-const val OMNI_OFFLINE = "Offline, will retry"
+const val SYSTEM_MAX_PAGES = 100
+const val SYSTEM_MAX_FILE_BYTES = 20L * 1024 * 1024
+const val SYSTEM_MAX_PNG_BYTES = 5L * 1024 * 1024
+const val SYSTEM_MAX_TOTAL_BYTES = 60L * 1024 * 1024
+const val SYSTEM_TOKEN_REJECTED = "Token rejected: make a new one in your system's settings"
+const val SYSTEM_OFFLINE = "Offline, will retry"
 
 private val CLIENT_ID = Regex("[A-Za-z0-9-]{1,64}")
-fun omniValidClientId(id: String) = CLIENT_ID.matches(id)
+fun systemValidClientId(id: String) = CLIENT_ID.matches(id)
 
 /** Server address without trailing slashes, or null if it isn't an http(s) address. */
-fun omniBaseUrl(raw: String): String? {
+fun systemBaseUrl(raw: String): String? {
     val u = raw.trim().trimEnd('/')
     return if (Regex("https?://[^\\s/]+(/\\S*)?").matches(u)) u else null
 }
 
-fun omniEndpoint(base: String, clientId: String) = "$base/api/notebooks/$clientId"
+fun systemEndpoint(base: String, clientId: String) = "$base/api/notebooks/$clientId"
 
 /** Title for the `title` part: 1-200 characters. */
-fun omniTitle(title: String) = title.trim().take(200).ifEmpty { "Notebook" }
+fun systemTitle(title: String) = title.trim().take(200).ifEmpty { "Notebook" }
 
 /** True when this notebook version was already uploaded (the modifiedAt skip check). */
-fun omniShouldSkip(stored: Long, modifiedAt: Long, force: Boolean) = !force && stored == modifiedAt
+fun systemShouldSkip(stored: Long, modifiedAt: Long, force: Boolean) = !force && stored == modifiedAt
+
+/** A notebook syncs only when the system is set up and switched on AND the notebook itself is switched on. */
+fun systemShouldSync(configured: Boolean, enabled: Boolean, notebookOn: Boolean) = configured && enabled && notebookOn
+
+/** The "Sync with system" switch for a new notebook starts at the user's default; it is only offered once configured. */
+fun systemNewNotebookStart(newDefault: Boolean) = newDefault
 
 /** One multipart part: a text value, or a file streamed from disk. */
-class OmniPart(
+class SystemPart(
     val name: String,
     val text: String? = null,
     val file: File? = null,
@@ -66,7 +72,7 @@ class OmniPart(
 }
 
 /** A multipart/form-data body written straight to the connection, so files are never held in memory. */
-class OmniMultipart(val parts: List<OmniPart>, val boundary: String = "----inkpad" + java.lang.Long.toHexString(System.nanoTime())) {
+class SystemMultipart(val parts: List<SystemPart>, val boundary: String = "----inkpad" + java.lang.Long.toHexString(System.nanoTime())) {
     private val open = "--$boundary\r\n".toByteArray(Charsets.UTF_8)
     private val sep = "\r\n".toByteArray(Charsets.UTF_8)
     private val close = "--$boundary--\r\n".toByteArray(Charsets.UTF_8)
@@ -96,36 +102,36 @@ class OmniMultipart(val parts: List<OmniPart>, val boundary: String = "----inkpa
  * Parts in the frozen contract's order: title, modifiedAt, pageCount, file, page-0..page-{N-1}.
  * `pngs` are the rendered pages (already on disk).
  */
-fun omniParts(title: String, modifiedAt: Long, inkpad: File, pngs: List<File>): List<OmniPart> = buildList {
-    add(OmniPart("title", text = omniTitle(title)))
-    add(OmniPart("modifiedAt", text = modifiedAt.toString()))
-    add(OmniPart("pageCount", text = pngs.size.toString()))
-    add(OmniPart("file", file = inkpad, filename = inkpad.name, contentType = "application/octet-stream"))
-    pngs.forEachIndexed { i, f -> add(OmniPart("page-$i", file = f, filename = "page-$i.png", contentType = "image/png")) }
+fun systemParts(title: String, modifiedAt: Long, inkpad: File, pngs: List<File>): List<SystemPart> = buildList {
+    add(SystemPart("title", text = systemTitle(title)))
+    add(SystemPart("modifiedAt", text = modifiedAt.toString()))
+    add(SystemPart("pageCount", text = pngs.size.toString()))
+    add(SystemPart("file", file = inkpad, filename = inkpad.name, contentType = "application/octet-stream"))
+    pngs.forEachIndexed { i, f -> add(SystemPart("page-$i", file = f, filename = "page-$i.png", contentType = "image/png")) }
 }
 
 /** What the server said, after the network call. */
-class OmniResponse(val code: Int, val retryAfterSec: Long?, val body: String)
+class SystemResponse(val code: Int, val retryAfterSec: Long?, val body: String)
 
 /** Sends one PUT. Throws IOException when the network fails. */
-fun interface OmniTransport {
-    fun put(url: String, token: String, body: OmniMultipart): OmniResponse
+fun interface SystemTransport {
+    fun put(url: String, token: String, body: SystemMultipart): SystemResponse
 }
 
-sealed class OmniResult {
-    class Done(val status: String, val pagesChanged: List<Int>, val pageUrl: String?) : OmniResult()
+sealed class SystemResult {
+    class Done(val status: String, val pagesChanged: List<Int>, val pageUrl: String?) : SystemResult()
     /** 409: the server already has something newer. Treated as nothing to do. */
-    object Stale : OmniResult()
-    object TokenRejected : OmniResult()
-    object Offline : OmniResult()
+    object Stale : SystemResult()
+    object TokenRejected : SystemResult()
+    object Offline : SystemResult()
     /** 429/503 that outlasted our patience. */
-    class Busy(val message: String) : OmniResult()
+    class Busy(val message: String) : SystemResult()
     /** Any other 4xx/5xx: not retried. */
-    class Failed(val message: String) : OmniResult()
+    class Failed(val message: String) : SystemResult()
 }
 
 /** Retry the call after `delayMs`, or null to stop. */
-fun omniRetryDelayMs(code: Int, retryAfterSec: Long?, attempt: Int, maxAttempts: Int = 4, maxWaitMs: Long = 60_000): Long? {
+fun systemRetryDelayMs(code: Int, retryAfterSec: Long?, attempt: Int, maxAttempts: Int = 4, maxWaitMs: Long = 60_000): Long? {
     if (attempt + 1 >= maxAttempts) return null
     val retryable = code == 429 || code == 503 || code == NETWORK_ERROR
     if (!retryable) return null
@@ -143,36 +149,36 @@ private fun jsonString(body: String, key: String): String? =
         ?.replace("\\\"", "\"")?.replace("\\\\", "\\")
 
 /** Turns a final (non-retried) response into a result. */
-fun omniParseResponse(code: Int, body: String): OmniResult = when {
+fun systemParseResponse(code: Int, body: String): SystemResult = when {
     code == 200 -> {
         val ints = Regex("\"pagesChanged\"\\s*:\\s*\\[([^\\]]*)\\]").find(body)?.groupValues?.get(1)
             ?.split(',')?.mapNotNull { it.trim().toIntOrNull() } ?: emptyList()
-        OmniResult.Done(jsonString(body, "status") ?: "updated", ints, jsonString(body, "pageUrl"))
+        SystemResult.Done(jsonString(body, "status") ?: "updated", ints, jsonString(body, "pageUrl"))
     }
-    code == 401 -> OmniResult.TokenRejected
-    code == 409 -> OmniResult.Stale
-    code == 429 || code == 503 -> OmniResult.Busy("Omni is busy, will retry")
-    else -> OmniResult.Failed(jsonString(body, "message") ?: "Omni said $code")
+    code == 401 -> SystemResult.TokenRejected
+    code == 409 -> SystemResult.Stale
+    code == 429 || code == 503 -> SystemResult.Busy("The system is busy, will retry")
+    else -> SystemResult.Failed(jsonString(body, "message") ?: "The system said $code")
 }
 
 /** Upload with retries. `sleep` is injectable so tests don't wait. */
-fun omniUpload(
-    transport: OmniTransport, url: String, token: String, body: OmniMultipart,
+fun systemUpload(
+    transport: SystemTransport, url: String, token: String, body: SystemMultipart,
     sleep: (Long) -> Unit = { Thread.sleep(it) }, maxAttempts: Int = 4,
-): OmniResult {
+): SystemResult {
     var attempt = 0
     while (true) {
         val resp = try { transport.put(url, token, body) } catch (e: IOException) { null }
         val code = resp?.code ?: NETWORK_ERROR
-        val wait = omniRetryDelayMs(code, resp?.retryAfterSec, attempt, maxAttempts)
+        val wait = systemRetryDelayMs(code, resp?.retryAfterSec, attempt, maxAttempts)
         if (wait != null) { sleep(wait); attempt++; continue }
-        return if (resp == null) OmniResult.Offline else omniParseResponse(resp.code, resp.body)
+        return if (resp == null) SystemResult.Offline else systemParseResponse(resp.code, resp.body)
     }
 }
 
 /** The real network layer: streams the body with a fixed length (no buffering). */
-class HttpTransport : OmniTransport {
-    override fun put(url: String, token: String, body: OmniMultipart): OmniResponse {
+class HttpTransport : SystemTransport {
+    override fun put(url: String, token: String, body: SystemMultipart): SystemResponse {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "PUT"
@@ -186,7 +192,7 @@ class HttpTransport : OmniTransport {
             val code = c.responseCode
             val stream = if (code >= 400) c.errorStream else c.inputStream
             val text = stream?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
-            return OmniResponse(code, c.getHeaderField("Retry-After")?.trim()?.toLongOrNull(), text)
+            return SystemResponse(code, c.getHeaderField("Retry-After")?.trim()?.toLongOrNull(), text)
         } finally {
             c.disconnect()
         }
@@ -196,16 +202,16 @@ class HttpTransport : OmniTransport {
 // ---- The sync object ----
 
 /**
- * Uploads each notebook (its .inkpad file plus one PNG per page) to an Omni server with a device token.
+ * Uploads each notebook (its .inkpad file plus one PNG per page) to your own server with a device token.
  * Runs alongside CloudSync; both can be on.
  */
-object OmniSync {
-    private const val PREFS = "omni_sync"
+object SystemSync {
+    private const val PREFS = "system_sync"
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
 
     /** Swappable for tests. */
-    var transport: OmniTransport = HttpTransport()
+    var transport: SystemTransport = HttpTransport()
 
     var url by mutableStateOf("")
         private set
@@ -223,7 +229,30 @@ object OmniSync {
 
     private var rejected = false
 
-    val ready: Boolean get() = enabled && omniBaseUrl(url) != null && token.isNotBlank() && !rejected
+    /** New notebooks start with sync on (a setting; off unless the user chose otherwise). */
+    var syncNewByDefault by mutableStateOf(false)
+        private set
+
+    /** The address and token are filled in. */
+    val configured: Boolean get() = systemBaseUrl(url) != null && token.isNotBlank()
+
+    /** Whether to show per-notebook sync switches: set up and switched on in Settings. */
+    val offersChoice: Boolean get() = configured && enabled
+
+    // Per-notebook choice lives in SharedPreferences keyed by notebook id (not in the .inkpad file, so old
+    // files and backups stay readable and unchanged).
+    fun isOn(ctx: Context, id: String) = prefs(ctx).getBoolean("nb_$id", false)
+
+    fun setOn(ctx: Context, id: String, on: Boolean) {
+        prefs(ctx).edit().putBoolean("nb_$id", on).apply()
+    }
+
+    fun setSyncNewByDefault(ctx: Context, on: Boolean) {
+        prefs(ctx).edit().putBoolean("new_default", on).apply()
+        syncNewByDefault = on
+    }
+
+    val ready: Boolean get() = enabled && systemBaseUrl(url) != null && token.isNotBlank() && !rejected
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -233,6 +262,7 @@ object OmniSync {
         token = p.getString("token", "") ?: ""
         enabled = p.getBoolean("enabled", false)
         lastSyncAt = p.getLong("last", 0L)
+        syncNewByDefault = p.getBoolean("new_default", false)
         if (enabled && url.isNotEmpty()) status = if (lastSyncAt > 0) "Up to date" else "Waiting to sync"
     }
 
@@ -245,7 +275,7 @@ object OmniSync {
             putString("url", u); putString("token", t)
         }.apply()
         url = u; token = t; rejected = false
-        status = if (omniBaseUrl(u) == null && u.isNotEmpty()) "Address must start with https://" else "Saved"
+        status = if (systemBaseUrl(u) == null && u.isNotEmpty()) "Address must start with https://" else "Saved"
     }
 
     fun setEnabled(ctx: Context, on: Boolean) {
@@ -256,7 +286,7 @@ object OmniSync {
 
     /** Sync one notebook in the background if it changed since it was last uploaded. */
     fun request(ctx: Context, nb: Notebook) {
-        if (!ready || nb.id.isEmpty()) return
+        if (nb.id.isEmpty() || !systemShouldSync(ready, true, isOn(ctx, nb.id))) return
         // The hooks that call this save the notebook to its file first, so the file matches this snapshot.
         val snap = nb.syncSnap()
         val app = ctx.applicationContext
@@ -273,11 +303,11 @@ object OmniSync {
         if (!ready) return
         val app = ctx.applicationContext
         scope.launch {
-            val all = Library.list(app)
+            val all = Library.list(app).filter { isOn(app, it.id) }
             var done = 0
             for (m in all) {
                 if (!ready) break
-                if (omniShouldSkip(prefs(app).getLong("mod_${m.id}", -1L), m.modifiedAt, force)) { done++; continue }
+                if (systemShouldSkip(prefs(app).getLong("mod_${m.id}", -1L), m.modifiedAt, force)) { done++; continue }
                 val nb = Store.load(Library.file(app, m.id)) ?: continue
                 val s = nb.syncSnap()
                 if (sync(app, SyncSnap(m.id, s.title, s.modifiedAt, s.pages), force)) done++
@@ -287,18 +317,18 @@ object OmniSync {
     }
 
     private suspend fun sync(ctx: Context, snap: SyncSnap, force: Boolean): Boolean = lock.withLock {
-        val base = omniBaseUrl(url)
+        val base = systemBaseUrl(url)
         if (!ready || base == null) return@withLock false
         val p = prefs(ctx)
-        if (omniShouldSkip(p.getLong("mod_${snap.id}", -1L), snap.modifiedAt, force)) return@withLock true
-        if (!omniValidClientId(snap.id)) { status = "Sync failed: bad notebook id"; return@withLock false }
+        if (systemShouldSkip(p.getLong("mod_${snap.id}", -1L), snap.modifiedAt, force)) return@withLock true
+        if (!systemValidClientId(snap.id)) { status = "Sync failed: bad notebook id"; return@withLock false }
         val src = Library.file(ctx, snap.id)
         if (!src.exists()) return@withLock false
         busy = true
-        status = "Syncing “${snap.title}” to Omni…"
-        val tmp = File(ctx.cacheDir, "omni_${snap.id}").apply { deleteRecursively(); mkdirs() }
+        status = "Syncing “${snap.title}” to your system…"
+        val tmp = File(ctx.cacheDir, "system_${snap.id}").apply { deleteRecursively(); mkdirs() }
         try {
-            val pages = snap.pages.take(OMNI_MAX_PAGES)
+            val pages = snap.pages.take(SYSTEM_MAX_PAGES)
             val pngs = pages.mapIndexed { i, pg ->
                 val f = File(tmp, "page-$i.png")
                 // One page in memory at a time; each goes to disk and is streamed from there.
@@ -307,26 +337,26 @@ object OmniSync {
             }
             val problem = when {
                 pngs.isEmpty() -> "no pages"
-                src.length() > OMNI_MAX_FILE_BYTES -> "notebook file is over 20 MB"
-                pngs.any { it.length() > OMNI_MAX_PNG_BYTES } -> "a page image is over 5 MB"
+                src.length() > SYSTEM_MAX_FILE_BYTES -> "notebook file is over 20 MB"
+                pngs.any { it.length() > SYSTEM_MAX_PNG_BYTES } -> "a page image is over 5 MB"
                 else -> null
             }
             if (problem != null) { status = "Sync failed: $problem"; return@withLock false }
-            val body = OmniMultipart(omniParts(snap.title, snap.modifiedAt, src, pngs))
-            if (body.contentLength() > OMNI_MAX_TOTAL_BYTES) { status = "Sync failed: notebook is over 60 MB"; return@withLock false }
+            val body = SystemMultipart(systemParts(snap.title, snap.modifiedAt, src, pngs))
+            if (body.contentLength() > SYSTEM_MAX_TOTAL_BYTES) { status = "Sync failed: notebook is over 60 MB"; return@withLock false }
 
-            when (val r = omniUpload(transport, omniEndpoint(base, snap.id), token, body)) {
-                is OmniResult.Done, OmniResult.Stale -> {
+            when (val r = systemUpload(transport, systemEndpoint(base, snap.id), token, body)) {
+                is SystemResult.Done, SystemResult.Stale -> {
                     val now = System.currentTimeMillis()
                     p.edit().putLong("mod_${snap.id}", snap.modifiedAt).putLong("last", now).apply()
                     lastSyncAt = now
                     status = "Up to date"
                     true
                 }
-                OmniResult.TokenRejected -> { rejected = true; status = OMNI_TOKEN_REJECTED; false }
-                OmniResult.Offline -> { status = OMNI_OFFLINE; false }
-                is OmniResult.Busy -> { status = r.message; false }
-                is OmniResult.Failed -> { status = "Sync failed: ${r.message}"; false }
+                SystemResult.TokenRejected -> { rejected = true; status = SYSTEM_TOKEN_REJECTED; false }
+                SystemResult.Offline -> { status = SYSTEM_OFFLINE; false }
+                is SystemResult.Busy -> { status = r.message; false }
+                is SystemResult.Failed -> { status = "Sync failed: ${r.message}"; false }
             }
         } catch (e: Exception) {
             status = "Sync failed: ${e.message ?: e.javaClass.simpleName}"
