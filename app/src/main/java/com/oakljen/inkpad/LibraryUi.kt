@@ -213,7 +213,7 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifi
 @Composable
 private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCreate: (Notebook) -> Unit) {
     var title by remember { mutableStateOf(defaultTitle) }
-    var format by remember { mutableStateOf(FORMAT_A4_PORTRAIT) }
+    var format by remember { mutableStateOf(FORMAT_SCREEN) }
     var pattern by remember { mutableStateOf(Page.PATTERN_LINED) }
     var paper by remember { mutableStateOf(0) }
     var color by remember { mutableStateOf(COVER_COLORS[0]) }
@@ -234,6 +234,7 @@ private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCre
                 }
                 Text(
                     if (format == FORMAT_INFINITE) "An endless canvas on every page."
+                    else if (format == FORMAT_SCREEN) "A page the size of this tablet's screen. It opens fitted to the screen."
                     else "A real A4 sheet. 100% zoom is true paper size, and PDFs export as A4.",
                     color = UiMuted, fontSize = 12.sp,
                 )

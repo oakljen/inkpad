@@ -268,12 +268,24 @@ class Page(
 const val FORMAT_INFINITE = 0
 const val FORMAT_A4_PORTRAIT = 1
 const val FORMAT_A4_LANDSCAPE = 2
-val FORMAT_NAMES = listOf("Infinite", "A4 portrait", "A4 landscape")
+const val FORMAT_SCREEN = 3
+val FORMAT_NAMES = listOf("Infinite", "A4 portrait", "A4 landscape", "This tablet")
+
+/**
+ * The page size that matches a screen, in world units (1 unit = 1/96 inch): the screen's physical size,
+ * in the screen's current orientation.
+ */
+fun screenSheet(widthPx: Int, heightPx: Int, xdpi: Float, ydpi: Float): Rect {
+    val w = widthPx / xdpi.coerceAtLeast(1f) * 96f
+    val h = heightPx / ydpi.coerceAtLeast(1f) * 96f
+    return Rect(0f, 0f, w.coerceAtLeast(100f), h.coerceAtLeast(100f))
+}
 
 /** A4 in CSS pixels (96 dpi): 1 world unit = 1/96 inch, so A4 is 794 x 1123 units. */
 fun sheetFor(format: Int): Rect? = when (format) {
     FORMAT_A4_PORTRAIT -> Rect(0f, 0f, 794f, 1123f)
     FORMAT_A4_LANDSCAPE -> Rect(0f, 0f, 1123f, 794f)
+    FORMAT_SCREEN -> Scale.screen
     else -> null
 }
 
@@ -290,7 +302,7 @@ class Notebook {
     var id: String = ""
     var title by mutableStateOf("Notebook")
     var color by mutableIntStateOf(COVER_COLORS[0])
-    var format by mutableIntStateOf(FORMAT_A4_PORTRAIT)
+    var format by mutableIntStateOf(FORMAT_SCREEN)
     var createdAt: Long = System.currentTimeMillis()
     var modifiedAt: Long = createdAt
 
@@ -340,7 +352,7 @@ class Notebook {
         fun blank(
             title: String = "Notebook",
             color: Int = COVER_COLORS[0],
-            format: Int = FORMAT_A4_PORTRAIT,
+            format: Int = FORMAT_SCREEN,
             pattern: Int = Page.PATTERN_LINED,
             paper: Int = 0,
         ): Notebook = Notebook().also {

@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val m = resources.displayMetrics
         Scale.z100 = (((m.xdpi + m.ydpi) / 2f) / 96f).coerceIn(0.5f, 6f)
+        Scale.screen = screenSheet(m.widthPixels, m.heightPixels, m.xdpi, m.ydpi)
         Backup.init(this)
         Library.migrate(this)
         CloudSync.load(this)

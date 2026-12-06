@@ -21,7 +21,11 @@ val PATTERN_NAMES = listOf("Blank", "Lined", "Grid", "Dots", "Cornell", "To-do",
 const val GRID = 32f
 
 /** Screen px per world unit at "100%" (real paper size). Set from the display's physical DPI at startup. */
-object Scale { var z100 = 1f }
+object Scale {
+    var z100 = 1f
+    /** The page size that fits this tablet's screen (set at start-up). */
+    var screen = androidx.compose.ui.geometry.Rect(0f, 0f, 1280f, 800f)
+}
 
 fun paperColor(paper: Int) = Color(PAPERS[paper.coerceIn(0, PAPERS.lastIndex)])
 

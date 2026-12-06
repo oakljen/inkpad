@@ -159,4 +159,15 @@ class InkpadTest {
         assertEquals(35f, t.x[1], 0.001f)
         assertEquals(8f, t.width, 0.001f)
     }
+
+    @Test
+    fun screenSheetMatchesPhysicalScreen() {
+        // 2560x1600 px at 240 dpi = 10.67 x 6.67 in = 1024 x 640 world units.
+        val r = screenSheet(2560, 1600, 240f, 240f)
+        assertEquals(1024f, r.width, 0.01f)
+        assertEquals(640f, r.height, 0.01f)
+        val p = screenSheet(1600, 2560, 240f, 240f)
+        assertEquals(640f, p.width, 0.01f)
+        assertEquals(FORMAT_SCREEN, Notebook.blank().format)
+    }
 }
