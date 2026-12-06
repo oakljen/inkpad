@@ -215,11 +215,10 @@ class CanvasState {
         if (sheet == null) {
             page.zoom = Scale.z100; page.panX = 0f; page.panY = 0f
         } else {
-            val m = 20f * dens
-            val z = ((viewW - 2 * m) / sheet.width).coerceIn(0.05f, 30f)
+            val z = fitZoomFor(viewW, sheet.width, dens, Scale.z100)
             page.zoom = z
-            page.panX = (viewW - sheet.width * z) / 2f - sheet.left * z
-            page.panY = 88f * dens - sheet.top * z
+            val (px, py) = fitPanFor(viewW, sheet, dens, z)
+            page.panX = px; page.panY = py
         }
         page.viewInit = true
     }
@@ -601,6 +600,9 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
                             page.zoom = z1
                             page.panX = c.x - wx * z1
                             page.panY = c.y - wy * z1
+                            // On the detent (pinching), also land on the same position the page has when it opens fitted.
+                            val (sx, sy) = snapPan(zoom != 1f && z1 == fit, Pair(page.panX, page.panY), fitPanFor(cs.viewW, sheet, dens, z1))
+                            page.panX = sx; page.panY = sy
                             ev.changes.forEach { if (it.positionChanged()) it.consume() }
                         }
                     } while (ev.changes.any { it.pressed })
@@ -722,3 +724,12 @@ fun fitZoomFor(viewW: Float, sheetWidth: Float?, dens: Float, z100: Float): Floa
 /** Within `tol` (8%) of `target`, snap exactly to it; otherwise leave the zoom alone. */
 fun snapZoom(z: Float, target: Float, tol: Float = 0.08f): Float =
     if (target > 0f && kotlin.math.abs(z / target - 1f) <= tol) target else z
+
+/** Where the page sits when fitted and centred, as at open: pan for a given zoom. Endless pages sit at the origin. */
+fun fitPanFor(viewW: Float, sheet: Rect?, dens: Float, z: Float): Pair<Float, Float> =
+    if (sheet == null) Pair(0f, 0f)
+    else Pair((viewW - sheet.width * z) / 2f - sheet.left * z, 88f * dens - sheet.top * z)
+
+/** Pan after a pinch: at the zoom detent the page snaps to its fitted position, otherwise it stays where it is. */
+fun snapPan(zoomSnapped: Boolean, pan: Pair<Float, Float>, fitPan: Pair<Float, Float>): Pair<Float, Float> =
+    if (zoomSnapped) fitPan else pan

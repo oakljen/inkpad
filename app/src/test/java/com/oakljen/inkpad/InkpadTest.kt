@@ -189,4 +189,17 @@ class InkpadTest {
         assertFalse(isDarkTheme(THEME_LIGHT, systemDark = true))
         assertTrue(isDarkTheme(THEME_DARK, systemDark = false))
     }
+
+    @Test
+    fun panSnapsWithZoomToTheOpenFitPosition() {
+        val sheet = androidx.compose.ui.geometry.Rect(0f, 0f, 1100f, 800f)
+        val z = fitZoomFor(1600f, sheet.width, 2f, 2f)
+        val fit = fitPanFor(1600f, sheet, 2f, z)
+        assertEquals((1600f - 1100f * z) / 2f, fit.first, 0.001f) // centred sideways
+        assertEquals(176f, fit.second, 0.001f) // 88dp below the top at density 2
+        val drifted = Pair(fit.first + 37f, fit.second - 12f)
+        assertEquals(fit, snapPan(true, drifted, fit))
+        assertEquals(drifted, snapPan(false, drifted, fit))
+        assertEquals(Pair(0f, 0f), fitPanFor(1600f, null, 2f, 1f))
+    }
 }
