@@ -13,6 +13,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -215,14 +224,23 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     )
                 }
 
-                if (!barOpen) {
-                    // The whole top bar folds into one chip on the left edge; tap to open it and pin it open.
+                // The whole top bar folds into one chip on the left edge; tap to open it and pin it open.
+                AnimatedVisibility(
+                    visible = !barOpen, modifier = Modifier.align(Alignment.TopStart),
+                    enter = fadeIn(tween(180)) + scaleIn(tween(220), initialScale = 0.8f, transformOrigin = TransformOrigin(0f, 0f)),
+                    exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.8f, transformOrigin = TransformOrigin(0f, 0f)),
+                ) {
                     Box(
-                        Modifier.align(Alignment.TopStart).padding(10.dp)
+                        Modifier.padding(10.dp)
                             .shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
                             .background(UiSurface).padding(4.dp),
                     ) { IconBtn(Ic.PAGES, { barOpen = true }) }
-                } else TopBar(
+                }
+                AnimatedVisibility(
+                    visible = barOpen, modifier = Modifier.align(Alignment.TopCenter),
+                    enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { -it / 2 },
+                    exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { -it / 2 },
+                ) { TopBar(
                     nb, page, cs, drawer,
                     onBack = onBack,
                     onFit = { cs.fitView(page, nb.sheet(), dens) },
@@ -233,8 +251,8 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     onCollapse = { barOpen = false },
                     onFocus = { focus = true; drawer = false; popover = false },
                     ts = ts,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(10.dp),
-                )
+                    modifier = Modifier.padding(10.dp),
+                ) }
 
                 if (drawer) {
                     PagesDrawer(

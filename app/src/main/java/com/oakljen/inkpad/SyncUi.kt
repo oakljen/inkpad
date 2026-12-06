@@ -3,6 +3,12 @@ package com.oakljen.inkpad
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -317,7 +323,16 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 fun UpdateBanner() {
     val ctx = LocalContext.current
-    val r = UpdateCheck.available ?: return
+    val now = UpdateCheck.available
+    var last by remember { mutableStateOf(now) }
+    if (now != null) last = now
+    val r = last ?: return
+    // Slides in when an update is found and out again on "Later".
+    AnimatedVisibility(
+        visible = now != null,
+        enter = fadeIn(tween(250)) + expandVertically(tween(300)),
+        exit = fadeOut(tween(150)) + shrinkVertically(tween(220)),
+    ) {
     BannerCard(
         "Update found: ${r.tag}",
         "A newer Inkpad is on GitHub (you have ${UpdateCheck.installedVersion(ctx)}). Open the release page to download it.",
@@ -326,5 +341,6 @@ fun UpdateBanner() {
             TextButton({ UpdateCheck.dismiss() }) { Text("Later") }
             TextButton({ UpdateCheck.open(ctx, r) }) { Text("Open GitHub") }
         }
+    }
     }
 }
