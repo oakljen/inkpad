@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -161,6 +162,8 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
         var focus by remember { mutableStateOf(false) }
         var popover by remember { mutableStateOf(false) }
         var showExport by remember { mutableStateOf(false) }
+        var barOpen by rememberSaveable { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
         var showStyle by remember { mutableStateOf(false) }
         var showDelete by remember { mutableStateOf(false) }
         var showText by remember { mutableStateOf(false) }
@@ -181,6 +184,20 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
             }
         }
 
+        // Export = this page as a PDF, straight to the share sheet (attach it to an email). "Export options" has the rest.
+        fun quickExport() {
+            val pg = nb.pages[nb.current]
+            val snaps = listOf(PageSnap(pg.strokes.toList(), pg.paper, pg.pattern, nb.sheet()))
+            scope.launch {
+                try {
+                    val bytes = withContext(Dispatchers.Default) { Exporter.pdf(snaps, withPaper = true) }
+                    Exporter.share(ctx, bytes, "pdf", "application/pdf")
+                } catch (e: Throwable) {
+                    Toast.makeText(ctx, "Export failed: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         val dens = androidx.compose.ui.platform.LocalDensity.current.density
         BackHandler { if (focus) focus = false else if (drawer) drawer = false else if (popover) popover = false else onBack() }
 
@@ -197,13 +214,22 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                     )
                 }
 
-                TopBar(
+                if (!barOpen) {
+                    // The whole top bar folds into one chip on the left edge; tap to open it and pin it open.
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding(10.dp)
+                            .shadow(8.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                            .background(UiSurface).padding(4.dp),
+                    ) { IconBtn(Ic.PAGES, { barOpen = true }) }
+                } else TopBar(
                     nb, page, cs, drawer,
                     onBack = onBack,
                     onFit = { cs.fitView(page, nb.sheet(), dens) },
                     onPages = { drawer = !drawer },
                     onStyle = { showStyle = true },
-                    onExport = { showExport = true },
+                    onExport = { quickExport() },
+                    onExportOptions = { showExport = true },
+                    onCollapse = { barOpen = false },
                     onFocus = { focus = true; drawer = false; popover = false },
                     ts = ts,
                     modifier = Modifier.align(Alignment.TopCenter).padding(10.dp),
@@ -250,7 +276,7 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
                         IconBtn(Ic.TEXT, { showText = true }, enabled = hasInk)
                         IconBtn(Ic.COPY, { cs.duplicateSelected(page) })
                         IconBtn(Ic.TRASH, { cs.deleteSelected(page) })
-                        IconBtn(Ic.EXPORT, { showExport = true })
+                        IconBtn(Ic.EXPORT, { quickExport() })
                         IconBtn(Ic.CLOSE, { cs.clearSelection() })
                     }
                 }
@@ -379,7 +405,8 @@ fun Sep() {
 fun TopBar(
     nb: Notebook, page: Page, cs: CanvasState, drawer: Boolean,
     onBack: () -> Unit, onFit: () -> Unit,
-    onPages: () -> Unit, onStyle: () -> Unit, onExport: () -> Unit, onFocus: () -> Unit,
+    onPages: () -> Unit, onStyle: () -> Unit, onExport: () -> Unit, onExportOptions: () -> Unit,
+    onCollapse: () -> Unit, onFocus: () -> Unit,
     ts: ToolState, modifier: Modifier = Modifier,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -390,6 +417,7 @@ fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconBtn(Ic.BOOKS, onBack)
+        IconBtn(Ic.CLOSE, onCollapse) // folds the bar back into its chip
         IconBtn(Ic.PAGES, onPages, active = drawer)
         Sep()
         IconBtn(Ic.LEFT, { nb.current = nb.current - 1; nb.touch() }, enabled = nb.current > 0, size = 38.dp)
@@ -423,6 +451,7 @@ fun TopBar(
                     text = { Text(if (ts.snapShapes) "Hold to snap shapes: ON" else "Hold to snap shapes: OFF") },
                     onClick = { ts.snapShapes = !ts.snapShapes; menu = false },
                 )
+                DropdownMenuItem(text = { Text("Export options…") }, onClick = { onExportOptions(); menu = false })
                 DropdownMenuItem(text = { Text("Fit page to screen") }, onClick = { onFit(); menu = false })
                 DropdownMenuItem(
                     text = { Text("Clear page (undoable)") },
