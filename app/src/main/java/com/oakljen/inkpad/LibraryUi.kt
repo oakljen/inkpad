@@ -76,6 +76,7 @@ fun LibraryScreen(
             }
             SyncChip { showSync = true }
         }
+        UpdateBanner()
         BackupBanner(onChanged = onRefresh)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 170.dp),

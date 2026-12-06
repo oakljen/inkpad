@@ -312,3 +312,19 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** "Update found": points to the GitHub release page; no auto-install. */
+@Composable
+fun UpdateBanner() {
+    val ctx = LocalContext.current
+    val r = UpdateCheck.available ?: return
+    BannerCard(
+        "Update found: ${r.tag}",
+        "A newer Inkpad is on GitHub (you have ${UpdateCheck.installedVersion(ctx)}). Open the release page to download it.",
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton({ UpdateCheck.dismiss() }) { Text("Later") }
+            TextButton({ UpdateCheck.open(ctx, r) }) { Text("Open GitHub") }
+        }
+    }
+}

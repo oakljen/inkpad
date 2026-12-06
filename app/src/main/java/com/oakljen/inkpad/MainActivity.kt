@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         Backup.init(this)
         Library.migrate(this)
         CloudSync.load(this)
+        UpdateCheck.check(this)
         setContent { App(onActive = { active = it }) }
     }
 
