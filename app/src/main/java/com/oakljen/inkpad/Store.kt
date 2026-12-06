@@ -62,6 +62,10 @@ object Store {
             }
         }
         d.flush()
+        // Optional footer after the last page (older app versions never read this far, so they ignore it).
+        val footer = coverFooterBytes(nb.cover)
+        if (footer.isNotEmpty()) out.write(footer)
+        out.flush()
     }
 
     private class Header(
@@ -149,7 +153,7 @@ object Store {
     fun load(file: File): Notebook? {
         if (!file.exists()) return null
         return try {
-            file.inputStream().use { read(it, file.lastModified()) }.also { it.id = file.nameWithoutExtension }
+            file.inputStream().use { read(it, file.lastModified()) }.also { it.id = file.nameWithoutExtension; it.cover = readCoverFromFile(file) }
         } catch (e: Exception) {
             runCatching { file.copyTo(File(file.path + ".corrupt"), overwrite = true) }
             null

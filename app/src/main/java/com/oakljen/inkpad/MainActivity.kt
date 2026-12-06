@@ -160,6 +160,7 @@ fun App(onActive: (Notebook?) -> Unit) {
                 },
                 onRename = { id, t -> Library.update(ctx, id) { it.title = t }; refresh() },
                 onRecolor = { id, c -> Library.update(ctx, id) { it.color = c }; refresh() },
+                onCoverIcon = { id, enc -> Library.update(ctx, id) { it.cover = enc }; CoverIcons.changed(); refresh() },
                 onDelete = { id -> Library.delete(ctx, id); refresh() },
                 onRefresh = { refresh() },
             )
@@ -450,6 +451,8 @@ fun TopBar(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         IconBtn(Ic.RIGHT, { nb.current = nb.current + 1; nb.touch() }, enabled = nb.current < nb.pages.lastIndex, size = 38.dp)
+        val symbol = remember(nb.cover) { decodeCoverIcon(nb.cover) }
+        if (symbol !is CoverIcon.None) CoverIconView(symbol, UiMuted, 20.dp)
         Text(
             nb.title, color = UiMuted, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp),

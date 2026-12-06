@@ -300,6 +300,8 @@ class Notebook {
     var rev by mutableIntStateOf(0)
 
     var id: String = ""
+    /** Cover symbol, as stored text (see CoverIcon.kt); empty for none. Lives in a footer of the .inkpad file. */
+    var cover: String = ""
     var title by mutableStateOf("Notebook")
     var color by mutableIntStateOf(COVER_COLORS[0])
     var format by mutableIntStateOf(FORMAT_SCREEN)

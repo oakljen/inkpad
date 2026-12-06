@@ -151,6 +151,16 @@ does not re-send an unchanged one.
 | **Export** | A selection, a page or a whole notebook, as PNG or PDF. A4 notebooks export as proper A4 PDFs. Share it or save to `Downloads/Inkpad`. |
 | **Focus** | Hide every control for a clean page, and a pages drawer with thumbnails you can reorder. |
 
+### Cover icons
+
+A notebook cover can show a symbol. Choose one in the **New notebook** dialog or from a cover's ⋮ menu → **Cover symbol**: a built-in
+symbol, any single emoji or character you type, or **Import SVG…** for your own one-colour icon. The icon takes the cover's colour.
+
+Inkpad reads only the shapes of an SVG (`path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`) and its `viewBox`. Gradients,
+text, images, `<use>`, styles, transforms, scripts and external links are ignored, and nothing in the file is ever run or loaded. If no
+drawable shape is found, or the file is over 200 KB, Inkpad says so and changes nothing. The choice is stored inside the notebook's
+`.inkpad` file (after the pages, where older versions ignore it), so backups and restores keep it.
+
 ## Permissions
 
 | Permission | Why |

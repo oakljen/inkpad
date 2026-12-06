@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -56,12 +57,14 @@ fun LibraryScreen(
     onCreate: (Notebook, Boolean) -> Unit,
     onRename: (String, String) -> Unit,
     onRecolor: (String, Int) -> Unit,
+    onCoverIcon: (String, String) -> Unit,
     onDelete: (String) -> Unit,
     onRefresh: () -> Unit,
 ) {
     var showNew by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<Meta?>(null) }
     var recoloring by remember { mutableStateOf<Meta?>(null) }
+    var symbolFor by remember { mutableStateOf<Meta?>(null) }
     var deleting by remember { mutableStateOf<Meta?>(null) }
 
     var showSync by remember { mutableStateOf(false) }
@@ -100,7 +103,7 @@ fun LibraryScreen(
             items(metas, key = { it.id }) { m ->
                 Cover(
                     m, onOpen = { onOpen(m.id) },
-                    onRename = { renaming = m }, onRecolor = { recoloring = m }, onDelete = { deleting = m },
+                    onRename = { renaming = m }, onRecolor = { recoloring = m }, onSymbol = { symbolFor = m }, onDelete = { deleting = m },
                 )
             }
         }
@@ -112,6 +115,14 @@ fun LibraryScreen(
             defaultTitle = "Notebook ${metas.size + 1}",
             onDismiss = { showNew = false },
             onCreate = { n, sync -> showNew = false; onCreate(n, sync) },
+        )
+    }
+    symbolFor?.let { m ->
+        val file = Library.file(LocalContext.current, m.id)
+        CoverIconPicker(
+            current = readCoverFromFile(file),
+            onPick = { onCoverIcon(m.id, it); symbolFor = null },
+            onDismiss = { symbolFor = null },
         )
     }
     renaming?.let { m ->
@@ -149,8 +160,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun Cover(m: Meta, onOpen: () -> Unit, onRename: () -> Unit, onRecolor: () -> Unit, onDelete: () -> Unit) {
+private fun Cover(m: Meta, onOpen: () -> Unit, onRename: () -> Unit, onRecolor: () -> Unit, onSymbol: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    val symbol = remember(m.id, m.modifiedAt, CoverIcons.rev) { decodeCoverIcon(readCoverFromFile(Library.file(ctx, m.id))) }
     val base = Color(m.color)
     Box(
         Modifier.fillMaxWidth().aspectRatio(0.75f)
@@ -166,6 +179,12 @@ private fun Cover(m: Meta, onOpen: () -> Unit, onRename: () -> Unit, onRecolor: 
                 maxLines = 3, overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.weight(1f))
+            if (symbol !is CoverIcon.None) {
+                Box(Modifier.fillMaxWidth().weight(2f), contentAlignment = Alignment.Center) {
+                    CoverIconView(symbol, Color(0xEEFFFFFF), 72.dp)
+                }
+                Spacer(Modifier.weight(1f))
+            }
             Text(
                 "${m.pages} ${if (m.pages == 1) "page" else "pages"}",
                 color = Color(0xDDFFFFFF), fontSize = 13.sp,
@@ -179,6 +198,7 @@ private fun Cover(m: Meta, onOpen: () -> Unit, onRename: () -> Unit, onRecolor: 
             ) { InkIcon(Ic.MORE, Color.White, 22.dp) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
+                DropdownMenuItem(text = { Text("Cover symbol") }, onClick = { menu = false; onSymbol() })
                 DropdownMenuItem(text = { Text("Cover colour") }, onClick = { menu = false; onRecolor() })
                 DropdownMenuItem(text = { Text("Delete") }, onClick = { menu = false; onDelete() })
             }
@@ -219,6 +239,8 @@ private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCre
     var paper by remember { mutableStateOf(0) }
     var color by remember { mutableStateOf(COVER_COLORS[0]) }
     var sync by remember { mutableStateOf(systemNewNotebookStart(SystemSync.syncNewByDefault)) }
+    var symbol by remember { mutableStateOf("") }
+    var pickSymbol by remember { mutableStateOf(false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(26.dp), color = UiSurface) {
@@ -252,6 +274,18 @@ private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCre
                 }
                 Text("Cover", color = UiMuted, fontSize = 13.sp)
                 ColorRow(color) { color = it }
+                Text("Symbol", color = UiMuted, fontSize = 13.sp)
+                Row(
+                    Modifier.clip(RoundedCornerShape(12.dp)).background(UiSubtle).clickable { pickSymbol = true }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val ic = decodeCoverIcon(symbol)
+                    if (ic is CoverIcon.None) Text("None", color = UiInk, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    else CoverIconView(ic, UiInk, 26.dp)
+                    Text("Choose…", color = UiMuted, fontSize = 14.sp)
+                }
+                if (pickSymbol) CoverIconPicker(symbol, { symbol = it; pickSymbol = false }, { pickSymbol = false })
                 if (SystemSync.offersChoice) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Sync with system", color = UiInk, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -261,7 +295,7 @@ private fun NewNotebookDialog(defaultTitle: String, onDismiss: () -> Unit, onCre
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onDismiss) { Text("Cancel") }
                     TextButton({
-                        onCreate(Notebook.blank(title.trim().ifEmpty { defaultTitle }, color, format, pattern, paper), SystemSync.offersChoice && sync)
+                        onCreate(Notebook.blank(title.trim().ifEmpty { defaultTitle }, color, format, pattern, paper).also { it.cover = symbol }, SystemSync.offersChoice && sync)
                     }) { Text("Create") }
                 }
             }
