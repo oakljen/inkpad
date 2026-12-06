@@ -25,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -303,6 +305,11 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
 
                 HorizontalDivider(color = UiOutline)
 
+                // ---- Omni ----
+                OmniSection()
+
+                HorizontalDivider(color = UiOutline)
+
                 // ---- restore ----
                 Text("Restore", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Text(
@@ -342,5 +349,48 @@ fun UpdateBanner() {
             TextButton({ UpdateCheck.open(ctx, r) }) { Text("Open GitHub") }
         }
     }
+    }
+}
+
+/** Omni notebooks: server address, device token, on/off, and a status line. */
+@Composable
+private fun OmniSection() {
+    val ctx = LocalContext.current
+    var url by remember { mutableStateOf(OmniSync.url) }
+    var token by remember { mutableStateOf(OmniSync.token) }
+    val dirty = url.trim() != OmniSync.url || token.trim() != OmniSync.token
+    Text("Omni notebooks", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Text(
+        "Upload every notebook to your Omni server. Make a device token in Omni Settings and paste it here.",
+        color = UiInk, fontSize = 14.sp,
+    )
+    OutlinedTextField(
+        url, { url = it }, label = { Text("Omni address") }, singleLine = true,
+        placeholder = { Text("https://") }, modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(
+        token, { token = it }, label = { Text("Device token") }, singleLine = true,
+        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+    )
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Sync to Omni", color = UiInk, modifier = Modifier.weight(1f))
+        Switch(OmniSync.enabled, {
+            if (dirty) OmniSync.configure(ctx, url, token)
+            OmniSync.setEnabled(ctx, it)
+            if (it) OmniSync.start(ctx)
+        })
+    }
+    val s = OmniSync.status
+    val bad = s.startsWith("Sync failed") || s.startsWith("Token rejected") || s.startsWith("Address")
+    Text(
+        listOf(s, OmniSync.describeLast()).filter { it.isNotEmpty() }.joinToString(" · "),
+        color = if (bad) Warn else UiMuted, fontSize = 13.sp,
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton({ OmniSync.configure(ctx, url, token) }, enabled = dirty) { Text("Save") }
+        TextButton({
+            if (dirty) OmniSync.configure(ctx, url, token)
+            OmniSync.syncAll(ctx)
+        }, enabled = !OmniSync.busy && OmniSync.enabled) { Text("Sync all now") }
     }
 }
