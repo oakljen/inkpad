@@ -170,4 +170,15 @@ class InkpadTest {
         assertEquals(640f, p.width, 0.01f)
         assertEquals(FORMAT_SCREEN, Notebook.blank().format)
     }
+
+    @Test
+    fun zoomSnapsToFitWithinEightPercent() {
+        val fit = fitZoomFor(1600f, 1100f, 2f, 2f) // (1600 - 80) / 1100
+        assertEquals(1520f / 1100f, fit, 0.0001f)
+        assertEquals(fit, snapZoom(fit * 1.05f, fit), 0f)
+        assertEquals(fit, snapZoom(fit * 0.93f, fit), 0f)
+        assertEquals(fit * 1.2f, snapZoom(fit * 1.2f, fit), 0f)
+        assertEquals(fit * 0.8f, snapZoom(fit * 0.8f, fit), 0f)
+        assertEquals(1.5f, fitZoomFor(1600f, null, 2f, 1.5f), 0f)
+    }
 }

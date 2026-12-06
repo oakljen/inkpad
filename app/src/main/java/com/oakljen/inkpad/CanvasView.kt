@@ -578,7 +578,10 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
                         }
                         if (!switchToPan) return@awaitEachGesture
                     }
-                    // Finger pan / pinch-zoom.
+                    // Finger pan / pinch-zoom. `raw` is the zoom the fingers asked for; the page shows it snapped.
+                    var raw = page.zoom
+                    var snapNear = false
+                    val fit = fitZoomFor(cs.viewW, sheet?.width, dens, Scale.z100)
                     do {
                         val ev = awaitPointerEvent()
                         if (ev.changes.any { it.type == PointerType.Stylus }) break
@@ -587,7 +590,11 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
                         val c = ev.calculateCentroid(useCurrent = true)
                         if ((zoom != 1f || pan != Offset.Zero) && c.isSpecified) {
                             val z0 = page.zoom
-                            val z1 = (z0 * zoom).coerceIn(0.05f, 30f)
+                            raw = (raw * zoom).coerceIn(0.05f, 30f)
+                            val z1 = snapZoom(raw, fit)
+                            val near = z1 == fit && raw != fit
+                            if (near && !snapNear) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            snapNear = near || raw == fit
                             val prev = c - pan
                             val wx = (prev.x - page.panX) / z0
                             val wy = (prev.y - page.panY) / z0
@@ -707,3 +714,11 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
         }
     }
 }
+
+/** Zoom that fits the page to the screen width (100% for an endless page). */
+fun fitZoomFor(viewW: Float, sheetWidth: Float?, dens: Float, z100: Float): Float =
+    if (sheetWidth == null) z100 else ((viewW - 40f * dens) / sheetWidth).coerceIn(0.05f, 30f)
+
+/** Within `tol` (8%) of `target`, snap exactly to it; otherwise leave the zoom alone. */
+fun snapZoom(z: Float, target: Float, tol: Float = 0.08f): Float =
+    if (target > 0f && kotlin.math.abs(z / target - 1f) <= tol) target else z
