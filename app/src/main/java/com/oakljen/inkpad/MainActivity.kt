@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +76,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -90,6 +93,22 @@ val PALETTE = intArrayOf(
     0xFF8E24AA.toInt(), 0xFFD81B60.toInt(), 0xFF6D4C41.toInt(), 0xFFFFFFFF.toInt(),
 )
 
+/** App-wide preference: open notebooks on a fresh empty page when a new day begins. */
+object DailyPage {
+    private const val PREFS = "daily_page"
+    var enabled by mutableStateOf(true)
+        private set
+
+    fun load(ctx: android.content.Context) {
+        enabled = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getBoolean("enabled", true)
+    }
+
+    fun setEnabled(ctx: android.content.Context, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("enabled", on).apply()
+        enabled = on
+    }
+}
+
 class MainActivity : ComponentActivity() {
     /** The notebook currently open (null while on the library screen), so onStop can save it. */
     @Volatile private var active: Notebook? = null
@@ -97,6 +116,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppTheme.load(this)
+        DailyPage.load(this)
         enableEdgeToEdge()
         val m = resources.displayMetrics
         Scale.z100 = (((m.xdpi + m.ydpi) / 2f) / 96f).coerceIn(0.5f, 6f)
@@ -154,7 +174,10 @@ fun App(onActive: (Notebook?) -> Unit) {
                 onOpen = { id ->
                     val loaded = Store.load(Library.file(ctx, id))
                     if (loaded == null) Toast.makeText(ctx, "Could not open that notebook", Toast.LENGTH_LONG).show()
-                    else { open = loaded; onActive(loaded) }
+                    else {
+                        if (DailyPage.enabled) loaded.openFreshPageIfNewDay()
+                        open = loaded; onActive(loaded)
+                    }
                 },
                 onCreate = { n, sync ->
                     val created = Library.create(ctx, n)
@@ -198,6 +221,17 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
         var showText by remember { mutableStateOf(false) }
         var editInk by remember { mutableStateOf<Ink?>(null) }
         val ctx = LocalContext.current
+        val activity = ctx as? ComponentActivity
+        DisposableEffect(nb, activity) {
+            val obs = LifecycleEventObserver { _, e ->
+                if (e == Lifecycle.Event.ON_RESUME && DailyPage.enabled && nb.openFreshPageIfNewDay()) {
+                    drawer = false
+                    popover = false
+                }
+            }
+            activity?.lifecycle?.addObserver(obs)
+            onDispose { activity?.lifecycle?.removeObserver(obs) }
+        }
 
         LaunchedEffect(Unit) {
             snapshotFlow { nb.rev }.collectLatest {
@@ -563,6 +597,10 @@ fun TopBar(
                 DropdownMenuItem(
                     text = { Text(if (ts.snapShapes) "Hold to snap shapes: ON" else "Hold to snap shapes: OFF") },
                     onClick = { ts.snapShapes = !ts.snapShapes; menu = false },
+                )
+                DropdownMenuItem(
+                    text = { Text(if (DailyPage.enabled) "New page each day: ON" else "New page each day: OFF") },
+                    onClick = { DailyPage.setEnabled(ctx, !DailyPage.enabled); menu = false },
                 )
                 DropdownMenuItem(text = { Text("Export options…") }, onClick = { onExportOptions(); menu = false })
                 DropdownMenuItem(

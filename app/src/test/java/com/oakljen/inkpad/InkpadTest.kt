@@ -3,6 +3,8 @@ package com.oakljen.inkpad
 import androidx.compose.ui.geometry.Rect
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.time.LocalDateTime
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -228,5 +230,97 @@ class InkpadTest {
         assertEquals(Panel.NONE, panelAfterStroke(Panel.ZOOM, 3, 4))
         assertEquals(Panel.PEN, panelAfterStroke(Panel.PEN, 3, 3))
         assertEquals(Panel.NONE, panelAfterStroke(Panel.NONE, 3, 3))
+    }
+
+    private fun utcMs(year: Int, month: Int, day: Int, hour: Int = 10, min: Int = 0): Long =
+        LocalDateTime.of(year, month, day, hour, min).toInstant(ZoneOffset.UTC).toEpochMilli()
+
+    @Test
+    fun newDayOpensFreshPageOnlyWhenDayFinishedAndCurrentHasDrawings() {
+        val nb = Notebook.blank(pattern = Page.PATTERN_GRID, paper = 1)
+        nb.pages[0].commit(listOf(ink(0f, 0f, 20f, 20f)))
+        val day1Morning = utcMs(2026, 12, 1, 9, 0)
+        val day1Night = utcMs(2026, 12, 1, 23, 59)
+        val day2Morning = utcMs(2026, 12, 2, 0, 1)
+        nb.modifiedAt = day1Morning
+
+        // Same calendar day: keep the current page.
+        assertFalse(nb.openFreshPageIfNewDay(day1Night, ZoneOffset.UTC))
+        assertEquals(1, nb.pages.size)
+        assertEquals(0, nb.current)
+
+        // Next calendar day: add one fresh page with the same ruling and paper.
+        assertTrue(nb.openFreshPageIfNewDay(day2Morning, ZoneOffset.UTC))
+        assertEquals(2, nb.pages.size)
+        assertEquals(1, nb.current)
+        assertTrue(nb.pages[1].strokes.isEmpty())
+        assertEquals(Page.PATTERN_GRID, nb.pages[1].pattern)
+        assertEquals(1, nb.pages[1].paper)
+        assertEquals(day2Morning, nb.modifiedAt)
+
+        // Opening again on later days without drawing anything must NOT create more blank pages.
+        assertFalse(nb.openFreshPageIfNewDay(utcMs(2026, 12, 3), ZoneOffset.UTC))
+        assertFalse(nb.openFreshPageIfNewDay(utcMs(2026, 12, 20), ZoneOffset.UTC))
+        assertEquals(2, nb.pages.size)
+        assertEquals(1, nb.current)
+    }
+
+    @Test
+    fun newDayDoesNotMassCreatePagesAfterLongGap() {
+        val nb = Notebook.blank()
+        nb.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        nb.modifiedAt = utcMs(2026, 10, 1)
+
+        // 45 days without opening: creates at most ONE fresh page.
+        assertTrue(nb.openFreshPageIfNewDay(utcMs(2026, 11, 15), ZoneOffset.UTC))
+        assertEquals(2, nb.pages.size)
+        assertEquals(1, nb.current)
+    }
+
+    @Test
+    fun newDayReusesEmptyLastPageAndAppendsAtEndWhenLookingAtOlderPage() {
+        val nb = Notebook.blank()
+        nb.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        nb.addPageAfterCurrent() // empty page 2 at the end
+        nb.current = 0 // user flipped back to page 1
+        nb.modifiedAt = utcMs(2026, 12, 1)
+
+        // Last page is already empty: switch to it instead of creating a 3rd page.
+        assertTrue(nb.openFreshPageIfNewDay(utcMs(2026, 12, 2), ZoneOffset.UTC))
+        assertEquals(2, nb.pages.size)
+        assertEquals(1, nb.current)
+
+        // Now draw on page 2, flip back to page 1, and advance a day -> appends page 3 at the end.
+        nb.pages[1].commit(listOf(ink(5f, 5f, 15f, 15f)))
+        nb.current = 0
+        nb.modifiedAt = utcMs(2026, 12, 2)
+        assertTrue(nb.openFreshPageIfNewDay(utcMs(2026, 12, 3), ZoneOffset.UTC))
+        assertEquals(3, nb.pages.size)
+        assertEquals(2, nb.current)
+    }
+
+    @Test
+    fun newDaySkipsEmptyOrClearedNotebookAndIgnoresClockSkew() {
+        val empty = Notebook.blank()
+        empty.modifiedAt = utcMs(2026, 12, 1)
+        assertFalse(empty.openFreshPageIfNewDay(utcMs(2026, 12, 5), ZoneOffset.UTC))
+        assertEquals(1, empty.pages.size)
+
+        // Draw then clear: page has no drawings left, so next day must not add a page.
+        val cleared = Notebook.blank()
+        cleared.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        cleared.pages[0].commit(emptyList())
+        cleared.modifiedAt = utcMs(2026, 12, 1)
+        assertFalse(cleared.openFreshPageIfNewDay(utcMs(2026, 12, 2), ZoneOffset.UTC))
+        assertEquals(1, cleared.pages.size)
+
+        // Clock skewed backwards or zero timestamp: must not add a page.
+        val drawn = Notebook.blank()
+        drawn.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        drawn.modifiedAt = utcMs(2026, 12, 1)
+        assertFalse(drawn.openFreshPageIfNewDay(utcMs(2026, 11, 30), ZoneOffset.UTC))
+        drawn.modifiedAt = 0L
+        assertFalse(drawn.openFreshPageIfNewDay(utcMs(2026, 12, 2), ZoneOffset.UTC))
+        assertEquals(1, drawn.pages.size)
     }
 }

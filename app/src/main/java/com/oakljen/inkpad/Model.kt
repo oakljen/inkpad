@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -294,6 +296,14 @@ val COVER_COLORS = intArrayOf(
     0xFF558B2F.toInt(), 0xFF6A1B9A.toInt(), 0xFF37474F.toInt(), 0xFFAD1457.toInt(),
 )
 
+/** True when `nowMs` falls on a later calendar day than `previousMs` in `zone`. */
+fun isNewCalendarDay(previousMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    if (previousMs <= 0L || nowMs <= previousMs) return false
+    val prevDay = Instant.ofEpochMilli(previousMs).atZone(zone).toLocalDate()
+    val nowDay = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+    return nowDay.isAfter(prevDay)
+}
+
 class Notebook {
     val pages = mutableStateListOf<Page>()
     var current by mutableIntStateOf(0)
@@ -310,7 +320,33 @@ class Notebook {
 
     fun sheet(): Rect? = sheetFor(format)
 
-    fun touch() { rev++; modifiedAt = System.currentTimeMillis() }
+    fun touch() { touchAt(System.currentTimeMillis()) }
+
+    private fun touchAt(nowMs: Long) { rev++; modifiedAt = nowMs }
+
+    /**
+     * When opened on a later calendar day than [modifiedAt], ensures the notebook lands on a fresh
+     * empty page (without creating duplicate blank pages or mass-creating pages for missed days).
+     * Returns true if the current page changed or a new page was added.
+     */
+    fun openFreshPageIfNewDay(
+        nowMs: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Boolean {
+        if (pages.isEmpty()) return false
+        if (!isNewCalendarDay(modifiedAt, nowMs, zone)) return false
+        if (pages[current].strokes.isEmpty()) return false
+        if (pages.last().strokes.isEmpty()) {
+            current = pages.lastIndex
+            touchAt(nowMs)
+            return true
+        }
+        val last = pages.last()
+        addAt(pages.size, Page(pattern = last.pattern, paper = last.paper))
+        current = pages.lastIndex
+        touchAt(nowMs)
+        return true
+    }
 
     private fun adopt(p: Page): Page { p.onChange = ::touch; return p }
 
