@@ -323,4 +323,57 @@ class InkpadTest {
         assertFalse(drawn.openFreshPageIfNewDay(utcMs(2026, 12, 2), ZoneOffset.UTC))
         assertEquals(1, drawn.pages.size)
     }
+    @Test
+    fun pageDatesSurviveRoundTripAlongsideCover() {
+        val nb = Notebook.blank(format = FORMAT_A4_PORTRAIT)
+        nb.pages[0].dateMs = utcMs(2026, 12, 8)
+        nb.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        nb.addAt(1, Page()) // undated page
+        nb.cover = "b:star"
+        val bytes = ByteArrayOutputStream().also { Store.write(nb, it) }.toByteArray()
+        val back = Store.read(ByteArrayInputStream(bytes))
+        assertEquals(utcMs(2026, 12, 8), back.pages[0].dateMs)
+        assertEquals(0L, back.pages[1].dateMs)
+        // The cover footer must still be the file's final bytes, where the library reads it.
+        assertEquals("b:star", coverFromBytes(bytes))
+
+        // Without any dated page, nothing extra is written and dates read back as 0.
+        val plain = Notebook.blank()
+        val back2 = Store.read(ByteArrayInputStream(ByteArrayOutputStream().also { Store.write(plain, it) }.toByteArray()))
+        assertEquals(0L, back2.pages[0].dateMs)
+    }
+
+    @Test
+    fun datedPagesPassTheirDateOnAndGetRestampedOnANewDay() {
+        val nb = Notebook.blank()
+        nb.pages[0].dateMs = utcMs(2026, 12, 1)
+        nb.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        nb.modifiedAt = utcMs(2026, 12, 1)
+
+        // New day after a dated, written-on page: the fresh page carries today's date.
+        val day2 = utcMs(2026, 12, 2)
+        assertTrue(nb.openFreshPageIfNewDay(day2, ZoneOffset.UTC))
+        assertEquals(day2, nb.pages[1].dateMs)
+        assertEquals(utcMs(2026, 12, 1), nb.pages[0].dateMs)
+
+        // Left blank and reopened later: same page, but its date moves to the new day.
+        val day5 = utcMs(2026, 12, 5)
+        assertFalse(nb.openFreshPageIfNewDay(day5, ZoneOffset.UTC))
+        assertEquals(2, nb.pages.size)
+        assertEquals(day5, nb.pages[1].dateMs)
+
+        // Reused blank last page (while looking at an older page) is restamped too.
+        nb.current = 0
+        val day9 = utcMs(2026, 12, 9)
+        assertTrue(nb.openFreshPageIfNewDay(day9, ZoneOffset.UTC))
+        assertEquals(1, nb.current)
+        assertEquals(day9, nb.pages[1].dateMs)
+
+        // Undated notebooks stay undated.
+        val plain = Notebook.blank()
+        plain.pages[0].commit(listOf(ink(0f, 0f, 10f, 10f)))
+        plain.modifiedAt = utcMs(2026, 12, 1)
+        assertTrue(plain.openFreshPageIfNewDay(day2, ZoneOffset.UTC))
+        assertEquals(0L, plain.pages[1].dateMs)
+    }
 }

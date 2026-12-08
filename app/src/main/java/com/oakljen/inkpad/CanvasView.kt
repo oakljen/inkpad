@@ -635,6 +635,7 @@ fun CanvasArea(page: Page, ts: ToolState, cs: CanvasState, sheet: Rect?, modifie
                     )
                 }
                 if (vis.overlaps(sheet)) drawPaper(page.paper, page.pattern, vis.intersect(sheet), z)
+                drawPageDate(page.dateMs, page.paper, sheet)
             }
             val sel = cs.selected
             val er = cs.erased

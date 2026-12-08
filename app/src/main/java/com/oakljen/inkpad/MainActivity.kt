@@ -109,6 +109,22 @@ object DailyPage {
     }
 }
 
+/** App-wide preference: the top-bar Export button sends the whole notebook instead of just this page. */
+object ExportWhole {
+    private const val PREFS = "export"
+    var enabled by mutableStateOf(false)
+        private set
+
+    fun load(ctx: android.content.Context) {
+        enabled = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getBoolean("whole_notebook", false)
+    }
+
+    fun setEnabled(ctx: android.content.Context, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("whole_notebook", on).apply()
+        enabled = on
+    }
+}
+
 class MainActivity : ComponentActivity() {
     /** The notebook currently open (null while on the library screen), so onStop can save it. */
     @Volatile private var active: Notebook? = null
@@ -117,6 +133,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         AppTheme.load(this)
         DailyPage.load(this)
+        ExportWhole.load(this)
         enableEdgeToEdge()
         val m = resources.displayMetrics
         Scale.z100 = (((m.xdpi + m.ydpi) / 2f) / 96f).coerceIn(0.5f, 6f)
@@ -248,10 +265,12 @@ fun NotebookScreen(nb: Notebook, file: File, onBack: () -> Unit) {
             }
         }
 
-        // Export = this page as a PDF, straight to the share sheet (attach it to an email). "Export options" has the rest.
+        // Export = this page (or the whole notebook, if set in Settings) as a PDF, straight to the share sheet.
+        // "Export options" has the rest.
         fun quickExport() {
-            val pg = nb.pages[nb.current]
-            val snaps = listOf(PageSnap(pg.strokes.toList(), pg.paper, pg.pattern, nb.sheet()))
+            val sheet = nb.sheet()
+            val pages = if (ExportWhole.enabled) nb.pages.toList() else listOf(nb.pages[nb.current])
+            val snaps = pages.map { PageSnap(it.strokes.toList(), it.paper, it.pattern, sheet, it.dateMs) }
             scope.launch {
                 try {
                     val bytes = withContext(Dispatchers.Default) { Exporter.pdf(snaps, withPaper = true) }
@@ -602,6 +621,10 @@ fun TopBar(
                     text = { Text(if (DailyPage.enabled) "New page each day: ON" else "New page each day: OFF") },
                     onClick = { DailyPage.setEnabled(ctx, !DailyPage.enabled); menu = false },
                 )
+                DropdownMenuItem(
+                    text = { Text(if (ExportWhole.enabled) "Export button: whole notebook" else "Export button: this page") },
+                    onClick = { ExportWhole.setEnabled(ctx, !ExportWhole.enabled); menu = false },
+                )
                 DropdownMenuItem(text = { Text("Export options…") }, onClick = { onExportOptions(); menu = false })
                 DropdownMenuItem(
                     text = { Text("Theme: ${THEME_NAMES[AppTheme.mode]}") },
@@ -787,7 +810,10 @@ fun PageThumb(page: Page, index: Int, selected: Boolean, sheet: Rect?, onClick: 
                     scale(s, s, Offset.Zero)
                     translate(-r.left, -r.top)
                 }) {
-                    if (sheet != null) drawPaper(page.paper, page.pattern, r, s)
+                    if (sheet != null) {
+                        drawPaper(page.paper, page.pattern, r, s)
+                        drawPageDate(page.dateMs, page.paper, sheet)
+                    }
                     for (ink in strokes) drawInk(ink)
                 }
             }
@@ -850,6 +876,29 @@ fun TemplateDialog(nb: Notebook, page: Page, onDismiss: () -> Unit) {
                             Text(n, color = UiInk, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
+                }
+                Text("Date", color = UiMuted, fontSize = 13.sp)
+                val hasSheet = nb.sheet() != null
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Date in the top right", color = UiInk)
+                        Text(
+                            if (hasSheet) "New pages after a dated page get their own date automatically."
+                            else "Needs a page size: Infinite notebooks have no top-right corner.",
+                            color = UiMuted, fontSize = 12.sp,
+                        )
+                    }
+                    androidx.compose.material3.Switch(
+                        page.dateMs != 0L,
+                        { on ->
+                            // Pages don't know when they were made, so turning it on dates only this page (today);
+                            // turning it off can clear every page.
+                            if (on) page.dateMs = System.currentTimeMillis()
+                            else (if (allPages) nb.pages.toList() else listOf(page)).forEach { it.dateMs = 0L }
+                            page.touchStyle()
+                        },
+                        enabled = hasSheet,
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(allPages, { allPages = it })
@@ -922,7 +971,7 @@ fun ExportDialog(nb: Notebook, cs: CanvasState, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val hasSel = cs.selected.isNotEmpty()
-    var target by remember { mutableStateOf(if (hasSel) 0 else 1) } // 0 selection, 1 page, 2 notebook
+    var target by remember { mutableStateOf(if (hasSel) 0 else if (ExportWhole.enabled) 2 else 1) } // 0 selection, 1 page, 2 notebook
     var fmt by remember { mutableStateOf(0) } // 0 PNG, 1 PDF
     var withPaper by remember { mutableStateOf(!hasSel) }
     var busy by remember { mutableStateOf(false) }
@@ -932,11 +981,11 @@ fun ExportDialog(nb: Notebook, cs: CanvasState, onDismiss: () -> Unit) {
         val page = nb.pages[nb.current]
         val sel = cs.selected
         val sheet = nb.sheet()
-        val snaps = if (target == 2) nb.pages.map { PageSnap(it.strokes, it.paper, it.pattern, sheet) }
+        val snaps = if (target == 2) nb.pages.map { PageSnap(it.strokes, it.paper, it.pattern, sheet, it.dateMs) }
         else listOf(
             PageSnap(
                 if (target == 0) page.strokes.filter { it in sel } else page.strokes,
-                page.paper, page.pattern, if (target == 0) null else sheet,
+                page.paper, page.pattern, if (target == 0) null else sheet, page.dateMs,
             ),
         )
         val pad = if (target == 0) 16f else 24f
@@ -946,7 +995,7 @@ fun ExportDialog(nb: Notebook, cs: CanvasState, onDismiss: () -> Unit) {
                 val bytes = withContext(Dispatchers.Default) {
                     if (effFmt == 0) {
                         val s = snaps[0]
-                        Exporter.png(s.inks, s.paper, s.pattern, withPaper, s.sheet ?: Exporter.contentRect(s.inks, pad))
+                        Exporter.png(s.inks, s.paper, s.pattern, withPaper, s.sheet ?: Exporter.contentRect(s.inks, pad), s.sheet, s.dateMs)
                     } else Exporter.pdf(snaps, withPaper)
                 }
                 val ext = if (effFmt == 0) "png" else "pdf"

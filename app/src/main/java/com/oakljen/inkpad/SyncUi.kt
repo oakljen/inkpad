@@ -79,7 +79,7 @@ private fun resumeTick(): Int {
     return tick
 }
 
-/** The pill in the library header: shows backup/sync state and opens the dialog. */
+/** The Settings pill in the library header: flags backup/sync problems, otherwise just says "Settings". */
 @Composable
 fun SyncChip(onClick: () -> Unit) {
     resumeTick()
@@ -92,8 +92,7 @@ fun SyncChip(onClick: () -> Unit) {
         backupFail -> "Backup problem"
         cloudFail -> "Sync problem"
         CloudSync.busy -> "Syncing…"
-        CloudSync.folderUri != null -> "Backed up · cloud synced"
-        else -> "Backed up on device"
+        else -> "Settings"
     }
     Row(
         Modifier.clip(RoundedCornerShape(14.dp))
@@ -102,7 +101,7 @@ fun SyncChip(onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        InkIcon(Ic.CLOUD, if (warn) Warn else UiInk, 22.dp)
+        InkIcon(if (warn) Ic.CLOUD else Ic.TUNE, if (warn) Warn else UiInk, 22.dp)
         Text(label, color = if (warn) Warn else UiInk, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
@@ -229,7 +228,7 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 Modifier.padding(22.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Backup & sync", color = UiInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                Text("Settings", color = UiInk, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
 
                 // ---- appearance ----
                 Text("Appearance", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -241,6 +240,19 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                                 .clickable { AppTheme.setMode(ctx, i) }.padding(horizontal = 16.dp, vertical = 10.dp),
                         ) { Text(n, color = if (on) Color.White else UiInk, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
                     }
+                }
+
+                HorizontalDivider(color = UiOutline)
+
+                // ---- notebooks ----
+                Text("Notebooks", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Export button sends the whole notebook", color = UiInk, modifier = Modifier.weight(1f))
+                    Switch(ExportWhole.enabled, { ExportWhole.setEnabled(ctx, it) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("New page each day", color = UiInk, modifier = Modifier.weight(1f))
+                    Switch(DailyPage.enabled, { DailyPage.setEnabled(ctx, it) })
                 }
 
                 HorizontalDivider(color = UiOutline)

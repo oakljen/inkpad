@@ -30,7 +30,7 @@ class SyncSnap(val id: String, val title: String, val modifiedAt: Long, val page
 
 fun Notebook.syncSnap(): SyncSnap {
     val sheet = sheet()
-    return SyncSnap(id, title, modifiedAt, pages.map { PageSnap(it.strokes, it.paper, it.pattern, sheet) })
+    return SyncSnap(id, title, modifiedAt, pages.map { PageSnap(it.strokes, it.paper, it.pattern, sheet, it.dateMs) })
 }
 
 /**

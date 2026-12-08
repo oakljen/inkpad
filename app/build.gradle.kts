@@ -22,8 +22,8 @@ android {
         applicationId = "com.oakljen.inkpad"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2.0"
         // Phones and tablets are ARM; dropping x86 native libraries roughly halves the APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

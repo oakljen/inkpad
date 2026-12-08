@@ -67,7 +67,7 @@ fun DrawScope.drawPaper(paper: Int, pattern: Int, vis: Rect, zoom: Float, fill: 
         }
         Page.PATTERN_CORNELL -> {
             hLines()
-            drawLine(strong, Offset(GRID * 7, vis.top), Offset(GRID * 7, vis.bottom), sw * 1.8f)
+            drawLine(strong, Offset(GRID * 5, vis.top), Offset(GRID * 5, vis.bottom), sw * 1.8f)
             drawLine(strong, Offset(vis.left, GRID * 3), Offset(vis.right, GRID * 3), sw * 1.8f)
         }
         Page.PATTERN_TODO -> {
@@ -110,6 +110,24 @@ fun DrawScope.drawPaper(paper: Int, pattern: Int, vis: Rect, zoom: Float, fill: 
                 drawLine(lc, Offset(vis.left, -t * vis.left + k * l), Offset(vis.right, -t * vis.right + k * l), sw)
             }
         }
+    }
+}
+
+/** A page's date as shown in its corner, e.g. "Tuesday, 8 December 2026" (follows the device's language). */
+fun formatPageDate(ms: Long): String {
+    lastDate.let { if (it.first == ms) return it.second } // drawn every frame: reuse the last formatted date
+    return java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.util.Date(ms)).also { lastDate = ms to it }
+}
+
+@Volatile private var lastDate: Pair<Long, String> = 0L to ""
+
+/** Draws the page date right-aligned in the top margin of the sheet, sitting just above the first rule. */
+fun DrawScope.drawPageDate(dateMs: Long, paper: Int, sheet: Rect) {
+    if (dateMs == 0L) return
+    val color = if (paper == 2) 0xB3FFFFFF.toInt() else 0xFF5F6368.toInt()
+    drawIntoCanvas { c ->
+        val paint = TextMetrics.paint(color, 17f).apply { textAlign = android.graphics.Paint.Align.RIGHT }
+        c.nativeCanvas.drawText(formatPageDate(dateMs), sheet.right - 24f, sheet.top + GRID - 8f, paint)
     }
 }
 

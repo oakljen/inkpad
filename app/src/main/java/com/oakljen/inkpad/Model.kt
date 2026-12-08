@@ -3,6 +3,7 @@ package com.oakljen.inkpad
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -204,11 +205,14 @@ class Page(
     strokes: List<Ink> = emptyList(),
     pattern: Int = PATTERN_LINED,
     paper: Int = 0,
+    dateMs: Long = 0L,
 ) {
     var strokes by mutableStateOf(strokes)
         private set
     var pattern by mutableIntStateOf(pattern)
     var paper by mutableIntStateOf(paper)
+    /** When the page was dated, shown in its top-right corner; 0 = no date. New pages after a dated page get dated too. */
+    var dateMs by mutableLongStateOf(dateMs)
     var panX by mutableFloatStateOf(0f)
     var panY by mutableFloatStateOf(0f)
     var zoom by mutableFloatStateOf(1f)
@@ -335,14 +339,20 @@ class Notebook {
     ): Boolean {
         if (pages.isEmpty()) return false
         if (!isNewCalendarDay(modifiedAt, nowMs, zone)) return false
-        if (pages[current].strokes.isEmpty()) return false
-        if (pages.last().strokes.isEmpty()) {
+        val cur = pages[current]
+        if (cur.strokes.isEmpty()) {
+            // Still on an unused page: keep it, but its date should say today.
+            if (cur.dateMs != 0L) { cur.dateMs = nowMs; touchAt(nowMs) }
+            return false
+        }
+        val last = pages.last()
+        if (last.strokes.isEmpty()) {
+            if (last.dateMs != 0L) last.dateMs = nowMs
             current = pages.lastIndex
             touchAt(nowMs)
             return true
         }
-        val last = pages.last()
-        addAt(pages.size, Page(pattern = last.pattern, paper = last.paper))
+        addAt(pages.size, Page(pattern = last.pattern, paper = last.paper, dateMs = if (last.dateMs != 0L) nowMs else 0L))
         current = pages.lastIndex
         touchAt(nowMs)
         return true
@@ -354,14 +364,15 @@ class Notebook {
 
     fun addPageAfterCurrent() {
         val cur = pages[current]
-        addAt(current + 1, Page(pattern = cur.pattern, paper = cur.paper))
+        val date = if (cur.dateMs != 0L) System.currentTimeMillis() else 0L
+        addAt(current + 1, Page(pattern = cur.pattern, paper = cur.paper, dateMs = date))
         current++
         touch()
     }
 
     fun duplicateCurrent() {
         val c = pages[current]
-        val np = Page(c.strokes, c.pattern, c.paper)
+        val np = Page(c.strokes, c.pattern, c.paper, c.dateMs)
         np.panX = c.panX; np.panY = c.panY; np.zoom = c.zoom; np.viewInit = c.viewInit
         addAt(current + 1, np)
         current++
@@ -370,7 +381,8 @@ class Notebook {
 
     fun deleteCurrent() {
         if (pages.size == 1) {
-            pages[0] = adopt(Page(pattern = pages[0].pattern, paper = pages[0].paper))
+            val p0 = pages[0]
+            pages[0] = adopt(Page(pattern = p0.pattern, paper = p0.paper, dateMs = if (p0.dateMs != 0L) System.currentTimeMillis() else 0L))
         } else {
             pages.removeAt(current)
             current = current.coerceAtMost(pages.lastIndex)

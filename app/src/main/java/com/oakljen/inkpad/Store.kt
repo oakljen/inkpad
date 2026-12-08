@@ -26,6 +26,26 @@ class Meta(
 object Store {
     private const val MAGIC = 0x494E4B50 // "INKP"
     private const val VERSION = 3
+    private const val DATES_MAGIC = 0x44415445 // "DATE"
+    private const val COVER_MAGIC = 0x434F5652 // "COVR", see CoverIcon.kt
+
+    private fun intAt(b: ByteArray, at: Int) = (b[at].toInt() and 0xFF shl 24) or (b[at + 1].toInt() and 0xFF shl 16) or
+        (b[at + 2].toInt() and 0xFF shl 8) or (b[at + 3].toInt() and 0xFF)
+
+    /** Page dates from the bytes after the last page (cover footer, if any, comes last), or null. */
+    private fun readDates(rest: ByteArray, pages: Int): LongArray? {
+        var end = rest.size
+        if (end >= 8 && intAt(rest, end - 4) == COVER_MAGIC) {
+            val len = intAt(rest, end - 8)
+            if (len < 0 || len > end - 8) return null
+            end -= 8 + len
+        }
+        if (end < 8 || intAt(rest, end - 4) != DATES_MAGIC) return null
+        val len = intAt(rest, end - 8)
+        if (len != pages * 8 || len > end - 8) return null
+        val d = DataInputStream(java.io.ByteArrayInputStream(rest, end - 8 - len, len))
+        return LongArray(pages) { d.readLong() }
+    }
 
     fun write(nb: Notebook, out: OutputStream) {
         val d = DataOutputStream(BufferedOutputStream(out))
@@ -61,8 +81,14 @@ object Store {
                 }
             }
         }
+        // Optional page-dates section, then the cover footer last (its reader looks at the file's final bytes).
+        // Older app versions stop reading after the last page, so they ignore both.
+        if (pages.any { it.dateMs != 0L }) {
+            for (page in pages) d.writeLong(page.dateMs)
+            d.writeInt(pages.size * 8)
+            d.writeInt(DATES_MAGIC)
+        }
         d.flush()
-        // Optional footer after the last page (older app versions never read this far, so they ignore it).
         val footer = coverFooterBytes(nb.cover)
         if (footer.isNotEmpty()) out.write(footer)
         out.flush()
@@ -125,6 +151,7 @@ object Store {
             page.viewInit = zoom != 1f || px != 0f || py != 0f
             nb.addAt(nb.pages.size, page)
         }
+        readDates(d.readBytes(), nb.pages.size)?.forEachIndexed { i, ms -> nb.pages[i].dateMs = ms }
         if (nb.pages.isEmpty()) nb.addAt(0, Page())
         nb.current = current.coerceIn(0, nb.pages.lastIndex)
         return nb

@@ -25,7 +25,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Immutable copy of what to export for one page. */
-class PageSnap(val inks: List<Ink>, val paper: Int, val pattern: Int, val sheet: Rect? = null)
+class PageSnap(val inks: List<Ink>, val paper: Int, val pattern: Int, val sheet: Rect? = null, val dateMs: Long = 0L)
 
 object Exporter {
     const val PDF_WIDTH = 595
@@ -59,6 +59,7 @@ object Exporter {
     private fun render(
         canvas: Canvas, w: Int, h: Int, rect: Rect, scale: Float,
         paper: Int, pattern: Int, inks: List<Ink>, withPaper: Boolean,
+        sheet: Rect? = null, dateMs: Long = 0L,
     ) {
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, canvas, Size(w.toFloat(), h.toFloat())) {
             clipRect(0f, 0f, w.toFloat(), h.toFloat()) {
@@ -67,6 +68,7 @@ object Exporter {
                     translate(-rect.left, -rect.top)
                 }) {
                     if (withPaper) drawPaper(paper, pattern, rect, scale)
+                    if (withPaper && sheet != null) drawPageDate(dateMs, paper, sheet)
                     for (ink in inks) {
                         if (ink.bounds.overlaps(rect)) drawInk(ink, ink.buildChunks())
                     }
@@ -75,12 +77,15 @@ object Exporter {
         }
     }
 
-    fun png(inks: List<Ink>, paper: Int, pattern: Int, withPaper: Boolean, region: Rect): ByteArray {
+    fun png(
+        inks: List<Ink>, paper: Int, pattern: Int, withPaper: Boolean, region: Rect,
+        sheet: Rect? = null, dateMs: Long = 0L,
+    ): ByteArray {
         val scale = pngScale(region)
         val w = (region.width * scale).toInt().coerceAtLeast(1)
         val h = (region.height * scale).toInt().coerceAtLeast(1)
         val img = ImageBitmap(w, h)
-        render(Canvas(img), w, h, region, scale, paper, pattern, inks, withPaper)
+        render(Canvas(img), w, h, region, scale, paper, pattern, inks, withPaper, sheet, dateMs)
         val out = ByteArrayOutputStream()
         img.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
         return out.toByteArray()
@@ -95,7 +100,7 @@ object Exporter {
                 val landscape = snap.sheet != null && rect.width > rect.height
                 val (w, h, scale) = pdfPage(rect, if (landscape) PDF_WIDTH_LANDSCAPE else PDF_WIDTH)
                 val page = doc.startPage(PdfDocument.PageInfo.Builder(w, h, idx + 1).create())
-                render(Canvas(page.canvas), w, h, rect, scale, snap.paper, snap.pattern, snap.inks, withPaper)
+                render(Canvas(page.canvas), w, h, rect, scale, snap.paper, snap.pattern, snap.inks, withPaper, snap.sheet, snap.dateMs)
                 doc.finishPage(page)
             }
             val out = ByteArrayOutputStream()
