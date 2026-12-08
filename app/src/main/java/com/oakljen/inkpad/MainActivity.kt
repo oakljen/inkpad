@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
         AppTheme.load(this)
         DailyPage.load(this)
         ExportWhole.load(this)
+        DateStyle.load(this)
         enableEdgeToEdge()
         val m = resources.displayMetrics
         Scale.z100 = (((m.xdpi + m.ydpi) / 2f) / 96f).coerceIn(0.5f, 6f)
@@ -824,6 +825,7 @@ fun PageThumb(page: Page, index: Int, selected: Boolean, sheet: Rect?, onClick: 
 
 @Composable
 fun TemplateDialog(nb: Notebook, page: Page, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
     var allPages by remember { mutableStateOf(false) }
     fun apply(pattern: Int? = null, paper: Int? = null) {
         val targets = if (allPages) nb.pages.toList() else listOf(page)
@@ -899,6 +901,24 @@ fun TemplateDialog(nb: Notebook, page: Page, onDismiss: () -> Unit) {
                         },
                         enabled = hasSheet,
                     )
+                }
+                if (page.dateMs != 0L) {
+                    // Long or short; each choice shows this page's date written that way.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (short in listOf(false, true)) {
+                            val on = DateStyle.short == short
+                            Box(
+                                Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) ACCENT else UiSubtle)
+                                    .clickable { DateStyle.setShort(ctx, short) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    formatPageDate(page.dateMs, short),
+                                    color = if (on) androidx.compose.ui.graphics.Color.White else UiInk,
+                                    fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(allPages, { allPages = it })

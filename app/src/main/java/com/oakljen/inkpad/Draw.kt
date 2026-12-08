@@ -1,5 +1,7 @@
 package com.oakljen.inkpad
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -113,13 +115,30 @@ fun DrawScope.drawPaper(paper: Int, pattern: Int, vis: Rect, zoom: Float, fill: 
     }
 }
 
-/** A page's date as shown in its corner, e.g. "Tuesday, 8 December 2026" (follows the device's language). */
-fun formatPageDate(ms: Long): String {
-    lastDate.let { if (it.first == ms) return it.second } // drawn every frame: reuse the last formatted date
-    return java.text.DateFormat.getDateInstance(java.text.DateFormat.FULL).format(java.util.Date(ms)).also { lastDate = ms to it }
+/** App-wide choice of how page dates read: long ("Tuesday, 8 December 2026") or short ("8/12/26"). */
+object DateStyle {
+    private const val PREFS = "page_date"
+    var short by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun load(ctx: android.content.Context) {
+        short = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getBoolean("short", false)
+    }
+
+    fun setShort(ctx: android.content.Context, on: Boolean) {
+        ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit().putBoolean("short", on).apply()
+        short = on
+    }
 }
 
-@Volatile private var lastDate: Pair<Long, String> = 0L to ""
+/** A page's date as shown in its corner, in the chosen [DateStyle] (follows the device's language). */
+fun formatPageDate(ms: Long, short: Boolean = DateStyle.short): String {
+    lastDate.let { if (it.first == ms && it.second == short) return it.third } // drawn every frame: reuse the last one
+    val style = if (short) java.text.DateFormat.SHORT else java.text.DateFormat.FULL
+    return java.text.DateFormat.getDateInstance(style).format(java.util.Date(ms)).also { lastDate = Triple(ms, short, it) }
+}
+
+@Volatile private var lastDate: Triple<Long, Boolean, String> = Triple(0L, false, "")
 
 /** Draws the page date right-aligned in the top margin of the sheet, sitting just above the first rule. */
 fun DrawScope.drawPageDate(dateMs: Long, paper: Int, sheet: Rect) {
