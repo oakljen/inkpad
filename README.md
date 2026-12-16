@@ -76,8 +76,8 @@ Writing a little larger and clearer gives the best results.
 <p align="center"><img src="docs/tutorial-backup.png" alt="Backup and cloud sync" width="100%"></p>
 
 - **On the tablet.** After you allow *All files access* (one switch in Settings), every save is mirrored to `Documents/Inkpad`
-  as a `.inkpad` file. That folder survives uninstalling the app and clearing its data. Notebooks you delete are moved to
-  `Documents/Inkpad/Deleted` instead of vanishing.
+  as a `.inkpad` file. That folder survives uninstalling the app and clearing its data. Deleted notebooks stay in the app's
+  **Recently deleted** for 30 days, and their backup copies move to `Documents/Inkpad/Deleted` instead of vanishing.
 - **Restore.** After a reinstall, Inkpad finds the backup folder and offers to restore your notebooks. **Backup & sync → Restore from a
   folder…** also restores from any other folder, such as a cloud copy.
 - **In the cloud.** Pick a folder in OneDrive, Google Drive or any other storage app. Each notebook is saved there as a PDF you can
@@ -143,13 +143,40 @@ does not re-send an unchanged one.
 
 | | |
 |---|---|
-| **Notebooks** | A library of notebooks, each with a cover colour. Pages can be infinite, **A4 portrait** or **A4 landscape**. |
+| **Notebooks** | A library of notebooks with patterned covers. Search, sort, pin, shelves, and Recently deleted. Hold a cover to preview its pages. Pages can be infinite, **A4 portrait** or **A4 landscape**. |
 | **Paper** | Blank, lined, grid, dots, Cornell notes, to-do, music staff and isometric, on white, cream or dark paper. Set per page or for the whole notebook. |
 | **Real size** | On A4 pages, 100% zoom is true paper size for your screen. The zoom chip toggles between *fit page* and *real size*. |
 | **Tools** | Pen (pressure), marker, eraser (whole stroke or partial), lasso, undo and redo. Fingers pan and pinch-zoom, so a resting palm never draws. |
 | **Select** | Lasso, then move, resize, duplicate, delete, convert to shapes, convert to text, or export just that selection. |
 | **Export** | A selection, a page or a whole notebook, as PNG or PDF. A4 notebooks export as proper A4 PDFs. Share it or save to `Downloads/Inkpad`. |
 | **Focus** | Hide every control for a clean page, and a pages drawer with thumbnails you can reorder. |
+
+### Managing notebooks
+
+- **Search and sort.** The search box matches names and shelves. Sort by recently edited, name, date created or most pages; the
+  choice is remembered. Pinned notebooks (⋮ → **Pin to top**) always come first.
+- **Shelves.** Tap **New shelf**, name it and tick the notebooks to put on it, or use ⋮ → **Move to shelf…**. The chips above
+  the library filter by shelf. Tap the selected shelf's chip again to rename or remove it; removing a shelf keeps its notebooks.
+- **Select several.** Tap **Select** (or ⋮ → **Select**), tap the covers, then pin, move or delete them together.
+- **Hold to preview.** Press and hold a cover to see its pages without opening it. Swipe or tap the strip to flip through, then
+  **Open** goes straight to that page.
+- **Duplicate.** ⋮ → **Duplicate** makes a copy called “… copy”.
+- **Recently deleted.** Deleting moves a notebook to **Recently deleted** (a chip at the end of the shelf row) for 30 days, where
+  you can restore it or delete it for good. Delete, move and shelf changes show an **Undo** bar for a few seconds.
+
+### Cover colours and patterns
+
+Every notebook gets a colour and a pattern from its name, so covers tell themselves apart without any setup. There are 20 deep
+colours, each readable under white text, and 16 patterns: contours, city map, ripstop, circuit, waves, scales, herringbone,
+honeycomb, terrazzo, night sky, facets, plaid, halftone, ripples, zigzag and linen. A cover can also have an elastic band.
+
+- ⋮ → **Cover style** shows a live preview. Keep **From the name** or pick a colour, and pick **Auto**, **Plain** or any
+  pattern.
+- **Settings → Cover colours from names** and **Patterns on covers** switch these off for every notebook, each with an
+  **Undo**. A colour you picked yourself always stays. Notebooks made before 1.3.0 that still had the old default indigo
+  count as not picked.
+- Style, pin and shelf are stored in the notebook's `.inkpad` file (before the page dates, where older versions skip it), so
+  backups and restores keep them.
 
 ### Cover icons
 
@@ -205,7 +232,9 @@ Kotlin with Jetpack Compose, one module, no database.
 | `CanvasView.kt` | Pen, eraser and lasso input, S Pen button, hold-to-snap preview, pan and zoom. |
 | `Shapes.kt` | Shape recogniser (line, circle/ellipse, rectangle/square, triangle, polygon). Pure Kotlin, unit-tested. |
 | `Handwriting.kt` | Line grouping and the ML Kit handwriting call. |
-| `Store.kt` | Compact binary notebook format and the on-disk library. |
+| `Store.kt` | Compact binary notebook format, the on-disk library and Recently deleted. |
+| `CoverArt.kt`, `CoverArtUi.kt` | Cover colours and patterns from a notebook's name (pure Kotlin, unit-tested), and drawing them. |
+| `LibraryModel.kt` | Search, shelves, pins and sort order for the library. Pure Kotlin, unit-tested. |
 | `Backup.kt`, `CloudSync.kt` | Backup to `Documents/Inkpad` and sync to a cloud folder. |
 | `Export.kt`, `Draw.kt` | PNG/PDF export and paper rendering, shared with the on-screen canvas. |
 | `MainActivity.kt`, `LibraryUi.kt`, `SyncUi.kt` | Screens and dialogs. |

@@ -135,12 +135,16 @@ class MainActivity : ComponentActivity() {
         DailyPage.load(this)
         ExportWhole.load(this)
         DateStyle.load(this)
+        CoverPrefs.load(this)
+        LibraryPrefs.load(this)
         enableEdgeToEdge()
         val m = resources.displayMetrics
         Scale.z100 = (((m.xdpi + m.ydpi) / 2f) / 96f).coerceIn(0.5f, 6f)
         Scale.screen = screenSheet(m.widthPixels, m.heightPixels, m.xdpi, m.ydpi)
         Backup.init(this)
         Library.migrate(this)
+        // The one-time "covers now come from names" note is only news to someone who already has notebooks.
+        if (!CoverPrefs.introSeen && Library.list(this).isEmpty()) CoverPrefs.markIntroSeen(this)
         CloudSync.load(this)
         UpdateCheck.check(this)
         SystemSync.load(this)
@@ -187,13 +191,15 @@ fun App(onActive: (Notebook?) -> Unit) {
         val nb = open
         if (nb == null) {
             LibraryScreen(
-                metas.sortedByDescending { it.id == lastClosedId }, // a notebook closed by accident is first: one tap to reopen
-                
-                onOpen = { id ->
+                metas,
+                lastClosedId = lastClosedId, // a notebook closed by accident leads the list: one tap to reopen
+                onOpen = { id, page ->
                     val loaded = Store.load(Library.file(ctx, id))
                     if (loaded == null) Toast.makeText(ctx, "Could not open that notebook", Toast.LENGTH_LONG).show()
                     else {
                         if (DailyPage.enabled) loaded.openFreshPageIfNewDay()
+                        // Opened at a page chosen in the preview: go there (a page change counts as a visit today).
+                        if (page != null && page in loaded.pages.indices && page != loaded.current) { loaded.current = page; loaded.touch() }
                         open = loaded; onActive(loaded)
                     }
                 },
@@ -202,10 +208,6 @@ fun App(onActive: (Notebook?) -> Unit) {
                     SystemSync.setOn(ctx, created.id, sync)
                     open = created; onActive(created)
                 },
-                onRename = { id, t -> Library.update(ctx, id) { it.title = t }; refresh() },
-                onRecolor = { id, c -> Library.update(ctx, id) { it.color = c }; refresh() },
-                onCoverIcon = { id, enc -> Library.update(ctx, id) { it.cover = enc }; CoverIcons.changed(); refresh() },
-                onDelete = { id -> Library.delete(ctx, id); refresh() },
                 onRefresh = { refresh() },
             )
         } else {
@@ -784,11 +786,41 @@ fun PagesDrawer(nb: Notebook, onClose: () -> Unit, onDelete: () -> Unit, modifie
     }
 }
 
+/** A page drawn whole into the space given: the sheet for paged notebooks, the writing for infinite ones. */
+@Composable
+fun PageCanvas(page: Page, sheet: Rect?, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val strokes = page.strokes
+        val b = unionBounds(strokes)
+        val pad = 24f
+        val r = sheet ?: if (b == null) Rect(0f, 0f, 1000f, 750f)
+        else Rect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
+        val s = min(size.width / r.width, size.height / r.height)
+        val ox = (size.width - r.width * s) / 2f
+        val oy = (size.height - r.height * s) / 2f
+        drawRect(paperColor(page.paper))
+        withTransform({
+            translate(ox, oy)
+            scale(s, s, Offset.Zero)
+            translate(-r.left, -r.top)
+        }) {
+            if (sheet != null) {
+                drawPaper(page.paper, page.pattern, r, s)
+                drawPageDate(page.dateMs, page.paper, sheet)
+            }
+            for (ink in strokes) drawInk(ink)
+        }
+    }
+}
+
+/** The width-to-height ratio a page is shown at. */
+fun pageAspect(sheet: Rect?): Float = if (sheet != null) sheet.width / sheet.height else 4f / 3f
+
 @Composable
 fun PageThumb(page: Page, index: Int, selected: Boolean, sheet: Rect?, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().aspectRatio(if (sheet != null) sheet.width / sheet.height else 4f / 3f)
+            Modifier.fillMaxWidth().aspectRatio(pageAspect(sheet))
                 .clip(RoundedCornerShape(10.dp))
                 .border(
                     if (selected) BorderStroke(3.dp, ACCENT) else BorderStroke(1.dp, UiOutline),
@@ -796,28 +828,7 @@ fun PageThumb(page: Page, index: Int, selected: Boolean, sheet: Rect?, onClick: 
                 )
                 .clickable(onClick = onClick),
         ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val strokes = page.strokes
-                val b = unionBounds(strokes)
-                val pad = 24f
-                val r = sheet ?: if (b == null) Rect(0f, 0f, 1000f, 750f)
-                else Rect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
-                val s = min(size.width / r.width, size.height / r.height)
-                val ox = (size.width - r.width * s) / 2f
-                val oy = (size.height - r.height * s) / 2f
-                drawRect(paperColor(page.paper))
-                withTransform({
-                    translate(ox, oy)
-                    scale(s, s, Offset.Zero)
-                    translate(-r.left, -r.top)
-                }) {
-                    if (sheet != null) {
-                        drawPaper(page.paper, page.pattern, r, s)
-                        drawPageDate(page.dateMs, page.paper, sheet)
-                    }
-                    for (ink in strokes) drawInk(ink)
-                }
-            }
+            PageCanvas(page, sheet, Modifier.fillMaxSize())
         }
         Text("${index + 1}", color = UiMuted, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp))
     }
