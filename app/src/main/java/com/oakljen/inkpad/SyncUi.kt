@@ -242,6 +242,36 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                     }
                 }
 
+                // ---- covers ----
+                var coverNote by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Cover colours from names", color = UiInk)
+                        Text("For notebooks whose colour you haven't picked yourself", color = UiMuted, fontSize = 12.sp)
+                    }
+                    Switch(CoverPrefs.nameColours, { on ->
+                        CoverPrefs.setNameColours(ctx, on); CoverPrefs.markIntroSeen(ctx)
+                        coverNote = (if (on) "Covers take their colour from their name." else "Covers show their own colours again.") to
+                            { CoverPrefs.setNameColours(ctx, !on) }
+                    })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Patterns on covers", color = UiInk, modifier = Modifier.weight(1f))
+                    Switch(CoverPrefs.patterns, { on ->
+                        CoverPrefs.setPatterns(ctx, on); CoverPrefs.markIntroSeen(ctx)
+                        coverNote = (if (on) "Covers show patterns." else "Covers are plain.") to { CoverPrefs.setPatterns(ctx, !on) }
+                    })
+                }
+                coverNote?.let { (msg, undo) ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(UiSubtle).padding(start = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(msg, color = UiInk, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        TextButton({ undo(); coverNote = null }) { Text("Undo", fontWeight = FontWeight.Medium) }
+                    }
+                }
+
                 HorizontalDivider(color = UiOutline)
 
                 // ---- notebooks ----
@@ -262,7 +292,8 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 if (hasAccess) {
                     Text(
                         "Every notebook is saved automatically to Documents/Inkpad. That folder survives uninstalling " +
-                            "the app or clearing its data. Notebooks you delete go to Documents/Inkpad/Deleted.",
+                            "the app or clearing its data. Notebooks you delete stay in Recently deleted for 30 days, and " +
+                            "their copies move to Documents/Inkpad/Deleted.",
                         color = UiInk, fontSize = 14.sp,
                     )
                     val extra = listOf(Backup.status, if (Backup.lastAt > 0) "Last saved " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(Backup.lastAt)) else "")

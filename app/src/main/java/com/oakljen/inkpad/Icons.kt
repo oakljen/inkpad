@@ -45,6 +45,12 @@ enum class Ic(val d: String?) {
     LEFT("M15 5l-7 7 7 7"),
     RIGHT("M9 5l7 7-7 7"),
     CLOSE("M6 6l12 12 M18 6L6 18"),
+    SEARCH("M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14 M20 20l-4-4"),
+    SORT("M7 4v16 M4 17l3 3 3-3 M17 20V4 M14 7l3-3 3 3"),
+    PIN("M9 4h6 M10 4v6l-3 4h10l-3-4V4 M12 14v6"),
+    SHELF("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"),
+    CHECK("M5 12l5 5 9-10"),
+    SELECT("M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M8 12l3 3 5-6"),
 }
 
 @Composable

@@ -300,6 +300,56 @@ val COVER_COLORS = intArrayOf(
     0xFF558B2F.toInt(), 0xFF6A1B9A.toInt(), 0xFF37474F.toInt(), 0xFFAD1457.toInt(),
 )
 
+/**
+ * A notebook's library choices: how its cover looks, whether it is pinned, and its shelf.
+ * [colorAuto] means its colour comes from its name (when that setting is on) instead of the colour field.
+ */
+data class NotebookProps(
+    val colorAuto: Boolean = false,
+    val pattern: String = PATTERN_AUTO,
+    val band: Boolean = true,
+    val pinned: Boolean = false,
+    val shelf: String = "",
+) {
+    /** Stored as "key=value" lines; readers ignore keys they don't know, so more can be added later. */
+    fun encode(): String = buildString {
+        append("color=").append(if (colorAuto) "auto" else "picked").append('\n')
+        append("pattern=").append(pattern).append('\n')
+        append("band=").append(if (band) 1 else 0).append('\n')
+        append("pinned=").append(if (pinned) 1 else 0).append('\n')
+        if (shelf.isNotEmpty()) append("shelf=").append(shelf).append('\n')
+    }
+
+    companion object {
+        fun decode(s: String): NotebookProps {
+            var p = NotebookProps()
+            for (line in s.split('\n')) {
+                val eq = line.indexOf('=')
+                if (eq <= 0) continue
+                val v = line.substring(eq + 1)
+                p = when (line.substring(0, eq)) {
+                    "color" -> p.copy(colorAuto = v == "auto")
+                    "pattern" -> p.copy(pattern = cleanPattern(v))
+                    "band" -> p.copy(band = v != "0")
+                    "pinned" -> p.copy(pinned = v == "1")
+                    "shelf" -> p.copy(shelf = cleanShelfName(v))
+                    else -> p
+                }
+            }
+            return p
+        }
+
+        /** For files from before these choices existed: a cover still on the old default colour takes its colour from its name. */
+        fun legacy(color: Int) = NotebookProps(colorAuto = color == COVER_COLORS[0])
+    }
+}
+
+/** A pattern choice that this version knows; anything else (say, from a newer version) means automatic. */
+fun cleanPattern(s: String): String = if (s == PATTERN_AUTO || s == PATTERN_NONE || patternById(s) != null) s else PATTERN_AUTO
+
+/** Shelf names are one short line. */
+fun cleanShelfName(s: String): String = s.replace(Regex("\\p{Cntrl}"), " ").trim().take(40)
+
 /** True when `nowMs` falls on a later calendar day than `previousMs` in `zone`. */
 fun isNewCalendarDay(previousMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean {
     if (previousMs <= 0L || nowMs <= previousMs) return false
@@ -316,6 +366,8 @@ class Notebook {
     var id: String = ""
     /** Cover symbol, as stored text (see CoverIcon.kt); empty for none. Lives in a footer of the .inkpad file. */
     var cover: String = ""
+    /** Cover style, pin and shelf (see NotebookProps). */
+    var props: NotebookProps = NotebookProps()
     var title by mutableStateOf("Notebook")
     var color by mutableIntStateOf(COVER_COLORS[0])
     var format by mutableIntStateOf(FORMAT_SCREEN)
