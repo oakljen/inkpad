@@ -1,0 +1,31 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="common.css">
+<!-- Google Play feature graphic: exactly 1024 x 500. Render with render-play.ps1 or headless Chrome. -->
+<style>
+  .fg { width: 1024px; height: 500px; position: relative; overflow: hidden;
+    background: radial-gradient(700px 460px at 82% 18%, #5a6be0 0%, rgba(90,107,224,0) 62%), linear-gradient(135deg, #141a55 0%, #2b3590 55%, #3f51b5 100%); }
+  .fg::before { content: ''; position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.10) 1.2px, transparent 1.4px); background-size: 26px 26px; }
+  .brand { position: absolute; left: 64px; top: 92px; color: #fff; width: 470px; }
+  .brand .row { display: flex; align-items: center; gap: 22px; }
+  .brand img { width: 84px; height: 84px; border-radius: 20px; box-shadow: 0 12px 28px rgba(0,0,0,.35); }
+  .brand h1 { margin: 0; font-size: 84px; line-height: 1; letter-spacing: -3px; font-weight: 700; }
+  .brand .tag { margin-top: 26px; font-size: 29px; line-height: 1.3; color: #dfe3ff; }
+  .chips { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chips span { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 17px; font-weight: 600; }
+  .dev { position: absolute; }
+  .device { border-radius: 26px; padding: 11px; }
+  .device img { border-radius: 16px; }
+  .d1 { left: 700px; top: 60px; width: 270px; transform: rotate(8deg); opacity: .95; }
+  .d2 { left: 560px; top: 70px; width: 290px; transform: rotate(-5deg); z-index: 2; }
+</style></head>
+<body>
+<div class="fg" id="art">
+  <div class="brand">
+    <div class="row"><img src="../icon.png" alt=""><h1>Inkpad</h1></div>
+    <div class="tag">Handwritten notebooks<br>for your tablet and stylus.</div>
+    <div class="chips"><span>A4 or infinite</span><span>Handwriting to text</span><span>Snap shapes</span></div>
+  </div>
+  <div class="dev d1 device"><img src="../screenshots/dark.png"></div>
+  <div class="dev d2 device"><img src="../screenshots/notebook.png"></div>
+</div>
+</body></html>

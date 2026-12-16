@@ -78,7 +78,10 @@ Writing a little larger and clearer gives the best results.
 - **On the tablet.** After you allow *All files access* (one switch in Settings), every save is mirrored to `Documents/Inkpad`
   as a `.inkpad` file. That folder survives uninstalling the app and clearing its data. Deleted notebooks stay in the app's
   **Recently deleted** for 30 days, and their backup copies move to `Documents/Inkpad/Deleted` instead of vanishing.
-- **Restore.** After a reinstall, Inkpad finds the backup folder and offers to restore your notebooks. **Backup & sync → Restore from a
+  The Google Play build doesn't use *All files access*: tap **Choose folder** once and pick a folder such as
+  `Documents/Inkpad` instead.
+- **Restore.** After a reinstall, Inkpad finds the backup folder and offers to restore your notebooks. On the Google Play build,
+  choose the same folder again first. **Backup & sync → Restore from a
   folder…** also restores from any other folder, such as a cloud copy.
 - **In the cloud.** Pick a folder in OneDrive, Google Drive or any other storage app. Each notebook is saved there as a PDF you can
   read on your computer, plus a restorable copy in a `Backup` subfolder. It updates a few seconds after you stop writing.
@@ -192,20 +195,25 @@ drawable shape is found, or the file is over 200 KB, Inkpad says so and changes 
 
 | Permission | Why |
 |---|---|
-| All files access | Only to keep the backup in `Documents/Inkpad`. Inkpad doesn't read or change anything else. |
-| Internet | Only to download the handwriting model once. |
+| All files access | GitHub build only, to keep the backup in `Documents/Inkpad`. Inkpad doesn't read or change anything else. The Google Play build doesn't ask for it: you pick the backup folder instead. |
+| Internet | To download the handwriting model, for **Sync with your system**, and in the GitHub build a once-a-day update check. |
 
-Nothing is sent to any server. Cloud sync goes through the storage app you choose.
+The developer receives nothing. What leaves the tablet, and when, is in the [privacy policy](PRIVACY.md).
 
 ## Build from source
 
 Needs JDK 21 and the Android SDK (platform 36).
 
 ```bash
-./gradlew assembleDebug        # debug APK  -> app/build/outputs/apk/debug
-./gradlew testDebugUnitTest    # unit tests
-./gradlew assembleRelease      # signed release APK (see below)
+./gradlew assembleGithubDebug       # debug APK  -> app/build/outputs/apk/github/debug
+./gradlew testGithubDebugUnitTest   # unit tests (testPlayDebugUnitTest for the Play build)
+./gradlew assembleGithubRelease     # signed APK for GitHub releases -> app/build/outputs/apk/github/release
+./gradlew bundlePlayRelease         # signed bundle for Google Play  -> app/build/outputs/bundle/playRelease
 ```
+
+There are two builds of the same app, with the same id, version and signing key. **github** is the APK on the releases page.
+**play** is the Google Play bundle. It has no *All files access*, so backup goes to a folder the user picks, and no GitHub
+update check. [docs/play](docs/play/README.md) has everything needed for the Play Console.
 
 ### Signing a release
 
@@ -219,7 +227,7 @@ keyPassword=...
 ```
 
 Save it as `~/.inkpad-signing/keystore.properties`, or point the `INKPAD_KEYSTORE_PROPS` environment variable at it.
-Without it, `assembleRelease` makes an unsigned APK. Keep the keystore backed up: a different key can't update an app installed
+Without it, release builds are unsigned. Keep the keystore backed up: a different key can't update an app installed
 with this one.
 
 ## How it's put together
@@ -235,7 +243,7 @@ Kotlin with Jetpack Compose, one module, no database.
 | `Store.kt` | Compact binary notebook format, the on-disk library and Recently deleted. |
 | `CoverArt.kt`, `CoverArtUi.kt` | Cover colours and patterns from a notebook's name (pure Kotlin, unit-tested), and drawing them. |
 | `LibraryModel.kt` | Search, shelves, pins and sort order for the library. Pure Kotlin, unit-tested. |
-| `Backup.kt`, `CloudSync.kt` | Backup to `Documents/Inkpad` and sync to a cloud folder. |
+| `Backup.kt`, `CloudSync.kt` | Backup to `Documents/Inkpad` (GitHub build) or a folder the user picks (Play build), and sync to a cloud folder. |
 | `Export.kt`, `Draw.kt` | PNG/PDF export and paper rendering, shared with the on-screen canvas. |
 | `MainActivity.kt`, `LibraryUi.kt`, `SyncUi.kt` | Screens and dialogs. |
 
