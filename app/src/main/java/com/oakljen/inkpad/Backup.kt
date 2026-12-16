@@ -229,6 +229,9 @@ object Backup {
     private var app: Context? = null
     private var folder: BackupFolder? = null
 
+    /** Copies to a picked folder go through another app, so they run here instead of on the caller's thread. */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     var lastAt by mutableLongStateOf(0L)
         private set
     var status by mutableStateOf("")
@@ -264,17 +267,26 @@ object Backup {
     fun setFolder(uri: Uri): Boolean = runCatching { (folder as PickedFolder).set(uri) }
         .onFailure { status = "Backup failed: couldn't use that folder" }.isSuccess
 
-    /** Called after every save of a notebook file: mirror it into the backup folder. */
+    /**
+     * Called after every save of a notebook file: mirror it into the backup folder. Some saves happen on the main
+     * thread (closing a notebook, leaving the app), so the Play build's copy, which goes through the folder's app,
+     * runs on a background thread, one copy at a time and in order.
+     */
     fun onSaved(nb: Notebook, saved: File) {
         val f = folder ?: return
         if (nb.id.isEmpty() || !f.ready()) return
-        try {
-            mirrorInto(f, nb.id, nb.title, saved)
-            lastAt = System.currentTimeMillis()
-            status = "Saved to ${f.label}"
-        } catch (e: Exception) {
-            status = "Backup failed: ${e.message ?: e.javaClass.simpleName}"
+        val id = nb.id
+        val title = nb.title
+        val copy = Runnable {
+            try {
+                mirrorInto(f, id, title, saved)
+                lastAt = System.currentTimeMillis()
+                status = "Saved to ${f.label}"
+            } catch (e: Exception) {
+                status = "Backup failed: ${e.message ?: e.javaClass.simpleName}"
+            }
         }
+        if (f is PickedFolder) worker.execute(copy) else copy.run()
     }
 
     /** A notebook was deleted in the app: keep its backup, but move it out of the way into Deleted/. */

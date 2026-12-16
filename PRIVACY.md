@@ -70,7 +70,7 @@ from Android's settings, not from Inkpad.
 | Permission | Why |
 | --- | --- |
 | Internet and network state | Downloading the handwriting model, Sync with your system and, in the GitHub build, the update check. |
-| Run at startup, keep awake, background work | Finishing a sync or backup that was interrupted. |
+| Run at startup, keep awake, background work | Added by Google's ML Kit library (handwriting recognition) for its own scheduled work, such as model downloads and sending its diagnostics. Inkpad's own code doesn't use them. |
 | All files access (GitHub build only) | Writing backup copies to Documents/Inkpad. |
 
 ## Deleting your data

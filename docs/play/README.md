@@ -32,7 +32,8 @@ build can take Play updates without uninstalling.
 1. When the Console asks how to sign (on the first release, or **Test and release → App integrity → App signing**),
    choose **Use a different key**, then **Export and upload a key from Java keystore**.
 2. Download the **PEPK tool** (`pepk.jar`) and the **encryption public key** it offers.
-3. In a terminal, run this. It asks for the keystore and key passwords:
+3. In a terminal, run the command the Console shows. Prefer its exact wording, since it may have changed. It looks
+   like this, and asks for the keystore and key passwords:
 
    ```sh
    java -jar pepk.jar --keystore=<path to inkpad-release.jks> --alias=<keyAlias> \
