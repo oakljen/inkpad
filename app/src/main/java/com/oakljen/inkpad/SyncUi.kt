@@ -137,8 +137,9 @@ fun BackupBanner(onChanged: () -> Unit) {
     var restorable by remember { mutableStateOf(emptyList<Restorable>()) }
     var hideAccess by remember { mutableStateOf(false) }
     var hideRestore by remember { mutableStateOf(false) }
+    var picked by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(tick) {
+    LaunchedEffect(tick, picked) {
         access = Backup.hasAccess()
         if (access) {
             withContext(Dispatchers.IO) {
@@ -150,8 +151,23 @@ fun BackupBanner(onChanged: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) { CloudSync.setFolder(ctx, uri); CloudSync.syncAll(ctx) }
     }
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null && Backup.setFolder(uri)) picked++
+    }
 
     when {
+        !access && !hideAccess && Backup.picksFolder -> BannerCard(
+            "Protect your notes",
+            "Inkpad can keep a copy of every notebook in a folder on this tablet, such as Documents/Inkpad. It " +
+                "survives uninstalling the app or clearing its data. Tap Choose folder, open or make the folder, " +
+                "then tap Use this folder.",
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton({ hideAccess = true }) { Text("Not now") }
+                TextButton({ backupPicker.launch(Backup.pickerStart) }) { Text("Choose folder") }
+            }
+        }
+
         !access && !hideAccess -> BannerCard(
             "Protect your notes",
             "Inkpad can keep a copy of every notebook in Documents/Inkpad on this tablet. It survives uninstalling " +
@@ -206,8 +222,11 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     resumeTick()
-    val hasAccess = Backup.hasAccess()
+    val hasAccess = Backup.hasAccess() // the chosen folder is Compose state, so this updates once one is picked
 
+    val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null && Backup.setFolder(uri)) scope.launch(Dispatchers.IO) { Backup.backupAll(ctx) }
+    }
     val cloudPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) { CloudSync.setFolder(ctx, uri); CloudSync.syncAll(ctx) }
     }
@@ -291,21 +310,31 @@ fun SyncDialog(onChanged: () -> Unit, onDismiss: () -> Unit) {
                 Text("On this tablet", color = UiMuted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 if (hasAccess) {
                     Text(
-                        "Every notebook is saved automatically to Documents/Inkpad. That folder survives uninstalling " +
+                        "Every notebook is saved automatically to ${Backup.where}. That folder survives uninstalling " +
                             "the app or clearing its data. Notebooks you delete stay in Recently deleted for 30 days, and " +
-                            "their copies move to Documents/Inkpad/Deleted.",
+                            "their copies move to ${Backup.where}/Deleted.",
                         color = UiInk, fontSize = 14.sp,
                     )
                     val extra = listOf(Backup.status, if (Backup.lastAt > 0) "Last saved " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(Backup.lastAt)) else "")
                         .filter { it.isNotEmpty() }.joinToString(" · ")
                     if (extra.isNotEmpty()) Text(extra, color = if (extra.startsWith("Backup failed")) Warn else UiMuted, fontSize = 13.sp)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        if (Backup.picksFolder) TextButton({ backupPicker.launch(Backup.pickerStart) }) { Text("Change folder") }
                         TextButton({
                             scope.launch(Dispatchers.IO) {
                                 // Force fresh copies of everything.
                                 for (m in Library.list(ctx)) Store.load(Library.file(ctx, m.id))?.let { Backup.onSaved(it, Library.file(ctx, m.id)) }
                             }
                         }) { Text("Back up now") }
+                    }
+                } else if (Backup.picksFolder) {
+                    Text(
+                        "Not backed up yet. Choose a folder on this tablet, such as Documents/Inkpad, and Inkpad keeps " +
+                            "a copy of every notebook there.",
+                        color = Warn, fontSize = 14.sp,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton({ backupPicker.launch(Backup.pickerStart) }) { Text("Choose folder") }
                     }
                 } else {
                     Text(

@@ -39,6 +39,22 @@ android {
         }
     }
 
+    // Two builds of the same app (same id, version and key): "github" is the APK on the GitHub releases page,
+    // "play" is the bundle for Google Play. The Play build has no "All files access" (backup goes to a folder
+    // the user picks; see src/play/AndroidManifest.xml) and no GitHub update check.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            isDefault = true
+            buildConfigField("boolean", "PLAY_STORE", "false")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "PLAY_STORE", "true")
+        }
+    }
+
     buildTypes {
         release {
             // Signed with the release key when its details are available (see above).
@@ -53,6 +69,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

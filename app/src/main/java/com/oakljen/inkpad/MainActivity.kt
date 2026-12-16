@@ -146,7 +146,8 @@ class MainActivity : ComponentActivity() {
         // The one-time "covers now come from names" note is only news to someone who already has notebooks.
         if (!CoverPrefs.introSeen && Library.list(this).isEmpty()) CoverPrefs.markIntroSeen(this)
         CloudSync.load(this)
-        UpdateCheck.check(this)
+        // Google Play updates the Play build itself; only the GitHub build looks for new releases.
+        if (!BuildConfig.PLAY_STORE) UpdateCheck.check(this)
         SystemSync.load(this)
         SystemSync.start(this)
         setContent { App(onActive = { active = it }) }
